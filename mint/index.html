@@ -28,6 +28,30 @@ html[data-l="en"] [lang=ja],html[data-l="ja"] [lang=en]{display:none}
 • An NFT is not a legally valid will.</div>
 <label style="display:block;margin-top:.6em"><input type="checkbox" id="agree"> <span lang="ja">上の内容を理解しました</span><span lang="en">I understand the above</span></label>
 </div>
+<div class="box ok">
+<div lang="ja"><b>このあと起きること</b><br>
+① <b>接続</b>: ページにあなたのウォレットの公開アドレスが伝わります。お金は動きません。<br>
+② <b>ミント</b>: 送る金額は <b>0 ETH</b>。払うのは<b>ネットワークの手数料だけ</b>で、ほかのお金やNFTは動きません。<br>
+承認する前なら、いつでもやめられます。</div>
+<div lang="en"><b>What happens next</b><br>
+① <b>Connect</b>: this page learns your wallet's public address. No money moves.<br>
+② <b>Mint</b>: the amount sent is <b>0 ETH</b>. You pay <b>only the network fee</b>. None of your other money or NFTs move.<br>
+You can stop at any time before you approve.</div>
+</div>
+<div class="box err">
+<div lang="ja"><b>こんなときは承認しないでください</b><br>
+・リカバリーフレーズや秘密鍵を聞かれた（必ず偽物です）<br>
+・アドレスが <b>kzhskt.github.io</b> で始まっていない<br>
+・手数料が数百円を超えている<br>
+・手数料のほかに、お金やNFTが出ていくと表示された<br>
+・ウォレットの警告が出て、見分けがつかない</div>
+<div lang="en"><b>Don't approve if</b><br>
+• You're asked for your recovery phrase or private key (always a scam)<br>
+• The address doesn't start with <b>kzhskt.github.io</b><br>
+• The fee is more than a few dollars<br>
+• It shows money or NFTs leaving your wallet, other than the fee<br>
+• Your wallet shows a warning you can't judge</div>
+</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
@@ -66,8 +90,20 @@ try {
 } catch (e) { setSvg(""); }
 
 function show(html, cls) { const o = $("out"); o.hidden = false; o.className = "box " + (cls || ""); o.innerHTML = html; }
+// 接続後、いまの手数料の目安をETHで出す（取れなければ何も出さない。正確な額はウォレットに出る）
+async function showFee() {
+  try {
+    if (!NET.contract || !window.svgOk) return;
+    const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
+    const gas = await provider().request({ method: "eth_estimateGas", params: [{ from: account, to: NET.contract, data: encodeMint(title, svg) }] });
+    const price = await provider().request({ method: "eth_gasPrice" });
+    const eth = Number(BigInt(gas) * BigInt(price)) / 1e18;
+    if (!(eth > 0)) return;
+    $("out").innerHTML += "<br>" + L("いまの手数料の目安: 約 ", "Estimated fee now: about ") + "<b>" + Number(eth.toPrecision(2)).toLocaleString("en", { maximumFractionDigits: 10 }) + " ETH</b>";
+  } catch (e) {}
+}
 $("connect").onclick = async () => {
-  try { const a = await connectWallet(); $("connect").textContent = L("接続済み: ", "Connected: ") + a.slice(0, 6) + "…" + a.slice(-4); show(L("ネットワーク確認OK: <b>", "Network OK: <b>") + esc(NET.name) + "</b> (chainId " + NET.chainId + ")<br>" + L("アドレス: ", "Address: ") + esc(a), "ok"); refresh(); }
+  try { const a = await connectWallet(); $("connect").textContent = L("接続済み: ", "Connected: ") + a.slice(0, 6) + "…" + a.slice(-4); show(L("ネットワーク確認OK: <b>", "Network OK: <b>") + esc(NET.name) + "</b> (chainId " + NET.chainId + ")<br>" + L("アドレス: ", "Address: ") + esc(a), "ok"); refresh(); showFee(); }
   catch (e) { show(esc(e.message || e), "err"); }
 };
 $("mint").onclick = async () => {
