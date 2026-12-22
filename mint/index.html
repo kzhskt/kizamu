@@ -9,6 +9,7 @@ input[type=text],textarea{width:100%;box-sizing:border-box;font-size:1em;padding
 .ok{background:#e6f6e6}.err{background:#fde8e8;color:#900}.net{display:inline-block;padding:.1em .6em;border-radius:1em;background:#222;color:#fff;font-size:.8em}
 .test{background:#0a7;}
 html[data-l="en"] [lang=ja],html[data-l="ja"] [lang=en]{display:none}
+body.done>:not(h1):not(#out){display:none!important}
 </style>
 <h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
 <div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
@@ -55,7 +56,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<script src="../common.js?v=7"></script>
+<script src="../common.js?v=8"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
 document.title = L("刻む｜オンチェーンに載せる", "Kizamu | Put It On-Chain");
@@ -106,19 +107,47 @@ $("connect").onclick = async () => {
   try { const a = await connectWallet(); $("connect").textContent = L("接続済み: ", "Connected: ") + a.slice(0, 6) + "…" + a.slice(-4); show(L("ネットワーク確認OK: <b>", "Network OK: <b>") + esc(NET.name) + "</b> (chainId " + NET.chainId + ")<br>" + L("アドレス: ", "Address: ") + esc(a), "ok"); refresh(); showFee(); }
   catch (e) { show(esc(e.message || e), "err"); }
 };
+const svgSrc = (s) => "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(s), (c) => String.fromCharCode(c)).join(""));
+function status(html, cls) { show(html, cls); $("out").scrollIntoView({ behavior: "smooth", block: "center" }); }
 $("mint").onclick = async () => {
+  let h = null;
+  const label = $("mint").innerHTML;
   try {
     $("mint").disabled = true;
+    $("mint").textContent = L("ウォレットの承認を待っています…", "Waiting for your approval…");
     const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
     await assertChain();
-    const h = await provider().request({ method: "eth_sendTransaction", params: [{ from: account, to: NET.contract, data: encodeMint(title, svg) }] });
-    show(L("送信しました。確認を待っています…", "Sent. Waiting for confirmation…") + "<br>" + esc(h));
+    h = await provider().request({ method: "eth_sendTransaction", params: [{ from: account, to: NET.contract, data: encodeMint(title, svg) }] });
+    const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
+    $("mint").textContent = L("記録しています…", "Recording…");
+    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
     const r = await waitReceipt(h);
-    if (r.status !== "0x1") return show(L("失敗しました（手数料が不足している可能性があります）。", "It failed (you may not have enough for the fee)."), "err");
+    if (r.status !== "0x1") {
+      $("mint").innerHTML = label; refresh();
+      return status(L("記録できませんでした（手数料が不足している可能性があります）。画像は載っていません。", "It failed (you may not have enough for the fee). Nothing was stored.") + tx, "err");
+    }
     const log = (r.logs || []).find((l) => l.topics && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
-    const id = log ? BigInt(log.topics[3]).toString() : "?";
-    const links = [NET.explorer && `<a href="${NET.explorer}/tx/${h}">${L("取引を見る", "View transaction")}</a>`, NET.explorer && `<a href="${NET.explorer}/token/${NET.contract}?a=${id}">${L("NFTのページ（BaseScan）", "NFT page (BaseScan)")}</a>`, NET.opensea(NET.contract, id) && `<a href="${NET.opensea(NET.contract, id)}">${L("OpenSeaで見る", "View on OpenSea")}</a>`].filter(Boolean).join(" ／ ");
-    show(`<b>${L("ミントできました！", "Minted!")}</b> ${L("トークンID", "Token ID")}: ${esc(id)}<br>${links}<br><small></small>`, "ok");
-  } catch (e) { show(esc(e.message || e), "err"); $("mint").disabled = false; }
+    await finished(h, log ? BigInt(log.topics[3]).toString() : null);
+  } catch (e) {
+    if (h) {   // 送信後の失敗。二重にミントしないよう、ボタンは戻さない
+      $("mint").textContent = L("送信済み", "Sent");
+      return status("<b>" + L("送信は済んでいます。もう一度ミントしないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
+    }
+    $("mint").innerHTML = label; refresh();
+    status(e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
+  }
 };
+// 完了画面。入力欄や注意を隠し、ブロックチェーンから読み出した画像を見せる
+async function finished(h, id) {
+  const links = [id && NET.explorer && `<a href="${NET.explorer}/token/${NET.contract}?a=${id}">${L("NFTのページ（BaseScan）", "NFT page (BaseScan)")}</a>`, NET.explorer && `<a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>`, id && NET.opensea(NET.contract, id) && `<a href="${NET.opensea(NET.contract, id)}">${L("OpenSeaで見る", "View on OpenSea")}</a>`].filter(Boolean).join("<br>");
+  document.body.classList.add("done");
+  show(`<div style="font-size:1.4em"><b>✓ ${L("載りました！", "It's on-chain!")}</b></div>${id ? L("あなたの手紙は ", "Your letter is ") + "<b>#" + esc(id) + "</b>" + L(" です。", ".") : ""}${NET.test ? "<br>" + L("（テスト用のネットワークです）", "(on the test network)") : ""}
+<div id="chain">${id ? L("ブロックチェーンから読み出しています…", "Reading it back from the blockchain…") : ""}</div><p>${links}</p>${L("このページは閉じて大丈夫です。", "You can close this page.")}`, "ok");
+  window.scrollTo(0, 0);
+  if (!id) return;
+  const saved = await readSvg(id);
+  if (saved === null) { $("chain").textContent = L("記録は済んでいますが、いまは読み出せませんでした。下のリンクで確認できます。", "It is stored, but couldn't be read back right now. You can check it with the links below."); return; }
+  $("chain").innerHTML = `<img alt="" style="margin:.6em 0"><br><b>${saved === svg ? L("上の画像は、ブロックチェーンから読み出したものです。元の画像と完全に一致しました。", "The image above was read back from the blockchain. It matches your original exactly.") : L("ブロックチェーンから読み出した画像です。", "This image was read back from the blockchain.")}</b>`;
+  $("chain").querySelector("img").src = svgSrc(saved);
+}
 </script></html>

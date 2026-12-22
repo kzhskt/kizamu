@@ -52,12 +52,34 @@ async function assertChain() {
 async function waitReceipt(h, onTick) {
   const p = provider();
   for (let i = 0; i < 150; i++) {
-    const r = await p.request({ method: "eth_getTransactionReceipt", params: [h] });
+    const r = await p.request({ method: "eth_getTransactionReceipt", params: [h] }).catch(() => null);   // 一時的な通信エラーでは止めない
     if (r) return r;
     if (onTick) onTick(i);
     await new Promise((r) => setTimeout(r, 2000));
   }
   throw new Error(L("確認に時間がかかっています。エクスプローラーで取引を確認してください。", "Confirmation is taking a while. Check the transaction in the explorer."));
+}
+
+// 読み取り専用の呼び出し。ウォレット経由がだめなら公開RPCで読む
+async function readCall(data) {
+  const params = [{ to: NET.contract, data }, "latest"];
+  try { const r = await provider().request({ method: "eth_call", params }); if (r && r.length > 2) return r; } catch (e) {}
+  const r = await fetch(NET.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params }) });
+  const j = await r.json();
+  if (!j.result || j.result.length <= 2) throw new Error("empty");
+  return j.result;
+}
+// 保存されたSVGをブロックチェーンから読み出す。svgOf(uint256) = 0xe2ae5f13
+async function readSvg(id) {
+  for (let i = 0; i < 8; i++) {
+    try {
+      const h = (await readCall("0xe2ae5f13" + word(id))).slice(2);
+      const n = parseInt(h.slice(64, 128), 16), b = new Uint8Array(n);
+      for (let k = 0; k < n; k++) b[k] = parseInt(h.substr(128 + k * 2, 2), 16);
+      return new TextDecoder().decode(b);
+    } catch (e) { await new Promise((r) => setTimeout(r, 1500)); }   // 反映待ち
+  }
+  return null;
 }
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
