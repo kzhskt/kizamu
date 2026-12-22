@@ -1,0 +1,76 @@
+// 共通: ネットワーク設定とウォレット操作（鍵はページに渡らない。署名は常にウォレット側）
+// 表示言語: アプリからの ?lang= を優先し、なければブラウザの言語。日本語以外は英語。
+const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
+const L = (ja, en) => (LANG === "ja" ? ja : en);
+const NETS = {
+  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", rpc: "https://sepolia.base.org",
+    explorer: "https://sepolia.basescan.org", test: true, contract: "0xa5b4aec0fe7d72ce69b2b06e946c3ff960ed81c8",
+    opensea: () => "" },  // OpenSeaは2025年7月にテストネット対応を終了
+  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", rpc: "https://mainnet.base.org",
+    explorer: "https://basescan.org", test: false, contract: "",
+    opensea: (a, i) => `https://opensea.io/assets/base/${a}/${i}` },
+  local: { name: "ローカル開発", chainId: "0x7a69", rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
+    opensea: () => "" },
+};
+const qs = new URLSearchParams(location.search);
+const netKey = NETS[qs.get("net")] ? qs.get("net") : "sepolia";
+const NET = NETS[netKey];
+if (netKey === "local" && qs.get("c")) NET.contract = qs.get("c");
+
+const $ = (id) => document.getElementById(id);
+const provider = () => (window.phantom && window.phantom.ethereum) || window.ethereum;
+let account = null;
+
+async function connectWallet() {
+  const p = provider();
+  if (!p) throw new Error(L("ウォレットが見つかりません。Phantomアプリの中のブラウザで開いてください。", "No wallet found. Open this page in the browser inside your wallet app (such as Phantom)."));
+  const a = await p.request({ method: "eth_requestAccounts" });
+  account = a[0];
+  try {
+    await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: NET.chainId }] });
+  } catch (e) {
+    if (e.code === 4902 || /Unrecognized chain|not added/i.test(e.message || "")) {
+      await p.request({ method: "wallet_addEthereumChain", params: [{ chainId: NET.chainId, chainName: NET.name,
+        rpcUrls: [NET.rpc], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+        blockExplorerUrls: NET.explorer ? [NET.explorer] : [] }] });
+    } else throw e;
+  }
+  // 切替が本当に効いたか確認（効いていないのに送信すると、意図しないネットワークに送ってしまう）
+  const cid = await p.request({ method: "eth_chainId" });
+  if (String(cid).toLowerCase() !== NET.chainId) {
+    throw new Error(L(`ウォレットのネットワークが「${NET.name}」になっていません（現在: ${cid}）。ウォレット側でネットワークを切り替えてから、もう一度接続してください。`, `Your wallet is not on ${NET.name} (now: ${cid}). Switch the network in your wallet, then connect again.`));
+  }
+  return account;
+}
+
+// 送信直前にも再確認する
+async function assertChain() {
+  const cid = await provider().request({ method: "eth_chainId" });
+  if (String(cid).toLowerCase() !== NET.chainId) throw new Error(L(`ネットワークが「${NET.name}」ではありません。送信を中止しました。`, `The network is not ${NET.name}. Nothing was sent.`));
+}
+
+async function waitReceipt(h, onTick) {
+  const p = provider();
+  for (let i = 0; i < 150; i++) {
+    const r = await p.request({ method: "eth_getTransactionReceipt", params: [h] });
+    if (r) return r;
+    if (onTick) onTick(i);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error(L("確認に時間がかかっています。エクスプローラーで取引を確認してください。", "Confirmation is taking a while. Check the transaction in the explorer."));
+}
+
+const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+const word = (n) => BigInt(n).toString(16).padStart(64, "0");
+const padTo32 = (b) => hex(b) + "00".repeat((32 - (b.length % 32)) % 32);
+// mint(string,bytes) = 0x4737576e
+function encodeMint(title, svg) {
+  const t = new TextEncoder().encode(title), s = new TextEncoder().encode(svg);
+  const tPart = word(t.length) + padTo32(t), sPart = word(s.length) + padTo32(s);
+  return "0x4737576e" + word(64) + word(64 + tPart.length / 2) + tPart + sPart;
+}
+function b64urlToText(d) {
+  const b = atob(d.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0)));
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }

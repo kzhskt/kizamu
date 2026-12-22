@@ -1,0 +1,88 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>刻む｜オンチェーンに載せる</title>
+<style>:root{color-scheme:light}html{background:#fff;color:#222}
+body{font-family:-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:1em;line-height:1.6;color:#222}
+h1{font-size:1.3em}button{font-size:1.05em;padding:.8em 1em;width:100%;margin:.4em 0;border:0;border-radius:10px;background:#0a7cff;color:#fff}
+button:disabled{background:#aaa}img{width:100%;border:1px solid #ccc;border-radius:6px;background:#fff}
+input[type=text],textarea{width:100%;box-sizing:border-box;font-size:1em;padding:.5em}
+.box{background:#f3f3f6;border-radius:10px;padding:.8em;margin:.8em 0;font-size:.92em}.warn{background:#fff3e0}
+.ok{background:#e6f6e6}.err{background:#fde8e8;color:#900}.net{display:inline-block;padding:.1em .6em;border-radius:1em;background:#222;color:#fff;font-size:.8em}
+.test{background:#0a7;}
+html[data-l="en"] [lang=ja],html[data-l="ja"] [lang=en]{display:none}
+</style>
+<h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
+<div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
+<div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
+<textarea id="paste" rows="4" placeholder="ここにSVGを貼り付け（アプリから自動で入った場合は不要）"></textarea>
+<img id="preview" alt="プレビュー" hidden>
+<div id="info" class="box" hidden></div>
+<span lang="ja">タイトル（任意・80文字まで）</span><span lang="en">Title (optional, up to 80 characters)</span><input type="text" id="title" value="刻む" maxlength="80">
+<div class="box warn">
+<div lang="ja"><b>これは「フルオンチェーン」です。</b>この画像のデータそのものが、ブロックチェーンに保存されます。<br>
+・誰でも見られ、<b>後から削除も変更もできません</b>。<br>
+・住所・連絡先・秘密・他人の顔写真は載せないでください。<br>
+・NFTは法的な遺言書の代わりにはなりません。</div>
+<div lang="en"><b>This is fully on-chain.</b> The image data itself is stored on the blockchain.<br>
+• Anyone can see it, and it <b>can never be deleted or changed</b>.<br>
+• Don't include addresses, contact details, secrets or other people's faces.<br>
+• An NFT is not a legally valid will.</div>
+<label style="display:block;margin-top:.6em"><input type="checkbox" id="agree"> <span lang="ja">上の内容を理解しました</span><span lang="en">I understand the above</span></label>
+</div>
+<button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
+<button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
+<div id="out" class="box" hidden></div>
+<script src="../common.js?v=7"></script>
+<script>
+document.documentElement.dataset.l = document.documentElement.lang = LANG;
+document.title = L("刻む｜オンチェーンに載せる", "Kizamu | Put It On-Chain");
+$("paste").placeholder = L("ここにSVGを貼り付け（アプリから自動で入った場合は不要）", "Paste the SVG here (not needed if the image already appears)");
+$("preview").alt = L("プレビュー", "Preview");
+$("title").value = L("刻む", "Kizamu");
+let svg = "";
+const MAX = 24000;
+$("net").textContent = NET.name; if (NET.test) $("net").classList.add("test");
+if (!NET.contract) $("notready").hidden = false;
+
+function setSvg(s) {
+  svg = s.trim();
+  const bytes = new TextEncoder().encode(svg).length;
+  const ok = svg.startsWith("<svg") && bytes <= MAX;
+  $("nosvg").hidden = !!svg;
+  $("preview").hidden = !svg;
+  if (svg) $("preview").src = "data:image/svg+xml;base64," + btoa(String.fromCharCode(...new TextEncoder().encode(svg)));
+  $("info").hidden = !svg;
+  const gas = bytes * 216 + 60000;
+  $("info").innerHTML = svg ? (ok ? L(`保存サイズ: <b>${bytes.toLocaleString()} バイト</b>（上限 ${MAX.toLocaleString()}）<br>手数料の目安: 約 ${gas.toLocaleString()} gas（実際の金額はウォレットの承認画面に出ます）`, `Size: <b>${bytes.toLocaleString()} bytes</b> (limit ${MAX.toLocaleString()})<br>Estimated fee: about ${gas.toLocaleString()} gas (your wallet shows the actual cost)`)
+    : `<span style="color:#900">${L("SVGの形式でないか、上限を超えています。上限: ", "Not an SVG, or over the limit. Limit: ")}${MAX.toLocaleString()} bytes</span>`) : "";
+  window.svgOk = ok; refresh();
+}
+function refresh() { $("mint").disabled = !(window.svgOk && $("agree").checked && NET.contract && account); }
+$("agree").onchange = refresh;
+$("paste").oninput = () => setSvg($("paste").value);
+try {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("d")) setSvg(b64urlToText(h.get("d"))); else setSvg("");
+  if (h.get("t")) $("title").value = h.get("t");
+} catch (e) { setSvg(""); }
+
+function show(html, cls) { const o = $("out"); o.hidden = false; o.className = "box " + (cls || ""); o.innerHTML = html; }
+$("connect").onclick = async () => {
+  try { const a = await connectWallet(); $("connect").textContent = L("接続済み: ", "Connected: ") + a.slice(0, 6) + "…" + a.slice(-4); show(L("ネットワーク確認OK: <b>", "Network OK: <b>") + esc(NET.name) + "</b> (chainId " + NET.chainId + ")<br>" + L("アドレス: ", "Address: ") + esc(a), "ok"); refresh(); }
+  catch (e) { show(esc(e.message || e), "err"); }
+};
+$("mint").onclick = async () => {
+  try {
+    $("mint").disabled = true;
+    const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
+    await assertChain();
+    const h = await provider().request({ method: "eth_sendTransaction", params: [{ from: account, to: NET.contract, data: encodeMint(title, svg) }] });
+    show(L("送信しました。確認を待っています…", "Sent. Waiting for confirmation…") + "<br>" + esc(h));
+    const r = await waitReceipt(h);
+    if (r.status !== "0x1") return show(L("失敗しました（手数料が不足している可能性があります）。", "It failed (you may not have enough for the fee)."), "err");
+    const log = (r.logs || []).find((l) => l.topics && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
+    const id = log ? BigInt(log.topics[3]).toString() : "?";
+    const links = [NET.explorer && `<a href="${NET.explorer}/tx/${h}">${L("取引を見る", "View transaction")}</a>`, NET.explorer && `<a href="${NET.explorer}/token/${NET.contract}?a=${id}">${L("NFTのページ（BaseScan）", "NFT page (BaseScan)")}</a>`, NET.opensea(NET.contract, id) && `<a href="${NET.opensea(NET.contract, id)}">${L("OpenSeaで見る", "View on OpenSea")}</a>`].filter(Boolean).join(" ／ ");
+    show(`<b>${L("ミントできました！", "Minted!")}</b> ${L("トークンID", "Token ID")}: ${esc(id)}<br>${links}<br><small></small>`, "ok");
+  } catch (e) { show(esc(e.message || e), "err"); $("mint").disabled = false; }
+};
+</script></html>
