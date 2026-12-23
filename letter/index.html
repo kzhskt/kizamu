@@ -5,11 +5,12 @@
 <meta property="og:image" content="https://kzhskt.app/kizamu/icon.png">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:1.2em 1em 2em;line-height:1.6;text-align:center}
 h1{font-size:1.2em;margin:.2em 0 .8em}#pic{width:100%;display:block;border-radius:6px;box-shadow:0 2px 14px #0003}
-button{font-size:1.05em;padding:.8em 1em;width:100%;margin:1.2em 0 .4em;border:0;border-radius:10px;background:#0a7cff;color:#fff}
+button{font:inherit;font-size:.92em;padding:.5em 1.3em;margin:.6em 0;border:1px solid #8886;border-radius:2em;background:none;color:inherit}
+#note{margin:1.6em 0 .6em}footer{margin-top:4.5em;font-size:.78em;color:#888}footer p{margin:.5em 0}footer a{color:inherit}
 .sub{color:#777;font-size:.88em}.test{display:inline-block;background:#0a7;color:#fff;border-radius:1em;padding:.1em .8em;font-size:.8em}a{color:#0a7cff}
 #url{word-break:break-all;user-select:all;-webkit-user-select:all}</style><body>
 <h1 id="head"></h1><p id="msg"></p><img id="pic" alt="" hidden>
-<div id="after" hidden><button id="share"></button><p id="url" class="sub" hidden></p><p class="sub" id="note"></p><p class="sub" id="who"></p><p class="sub" id="links"></p></div>
+<div id="after" hidden><p id="note"></p><button id="share"></button><p id="url" class="sub" hidden></p><footer><p id="links"></p><p id="who"></p></footer></div>
 <script src="../common.js?v=12"></script>
 <script>
 // 問題のある内容を、このページでは表示しないための一覧（ブロックチェーン上の記録は消せない）
@@ -36,10 +37,10 @@ async function open() {
   $("pic").src = meta.image; $("pic").alt = L("手紙の画像", "The letter"); $("pic").hidden = false;
   if (meta.name && !["刻む", "Kizamu"].includes(meta.name)) $("head").textContent += " — " + meta.name;
   if (NET.test) { const t = document.createElement("div"); t.innerHTML = '<span class="test"></span>'; t.firstChild.textContent = L("テスト用ネットワーク", "Test network"); $("head").after(t); }
-  $("share").textContent = L("この手紙のリンクを送る", "Send This Letter's Link");
-  $("note").textContent = L("この画像は、いまブロックチェーンから直接読み出したものです。会社のサーバーに置いた画像ではありません。", "This image was just read directly from the blockchain. It isn't stored on a company's server.");
-  $("who").textContent = L("手紙は、載せた人が書いたものです。刻むの運営からのお知らせではありません。手紙に何が書かれていても、リカバリーフレーズは入力しないでください。", "Letters are written by the people who posted them, not by Kizamu. Whatever a letter says, never enter your recovery phrase.");
-  $("links").innerHTML = `<a href="${NET.explorer}/token/${esc(NET.contract)}?a=${id}">${L("記録を見る（BaseScan）", "See the record (BaseScan)")}</a> ・ <a href="../?lang=${LANG}">${L("刻むについて", "About Kizamu")}</a><br><a href="mailto:kzhskt@gmail.com?subject=${encodeURIComponent("Kizamu " + netKey + " #" + id)}">${L("問題のある内容を知らせる", "Report a problem with this letter")}</a>`;
+  $("share").textContent = L("リンクを送る", "Send Link");
+  $("note").textContent = L("この手紙は、ブロックチェーンに刻まれています。", "This letter is inscribed on the blockchain.");
+  $("who").textContent = L("手紙の内容は、書いた人によるものです。リカバリーフレーズは入力しないでください。", "Letters are the words of the people who wrote them. Never enter your recovery phrase.");
+  $("links").innerHTML = `<a href="${NET.explorer}/token/${esc(NET.contract)}?a=${id}">${L("記録を見る（BaseScan）", "See the record (BaseScan)")}</a> ・ <a href="../?lang=${LANG}">${L("刻むについて", "About Kizamu")}</a> ・ <a href="mailto:kzhskt@gmail.com?subject=${encodeURIComponent("Kizamu " + netKey + " #" + id)}">${L("問題のある内容を知らせる", "Report a problem with this letter")}</a>`;
   $("after").hidden = false;
 }
 $("share").onclick = () => shareLink(pageURL(), $("share"), $("url"));
