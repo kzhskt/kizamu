@@ -11,15 +11,17 @@ input[type=text],textarea{width:100%;box-sizing:border-box;font-size:1em;padding
 .test{background:#0a7;}
 html[data-l="en"] [lang=ja],html[data-l="ja"] [lang=en]{display:none}
 body.done>:not(h1):not(#out){display:none!important}
+body.receiving>:not(h1):not(#receiving){display:none!important}
 body.needpaste>:not(h1):not(#pastebox):not(#paste){display:none!important}
 button.wait{background:#aaa}
 </style>
 <h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
 <div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
 <div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
+<div id="receiving" class="box" hidden><span lang="ja">手紙を受け取っています。お待ちください…</span><span lang="en">Receiving your letter. Please wait…</span></div>
 <div id="pastebox" class="box ok" hidden>
-<div lang="ja"><b>手紙を貼り付けてください</b><br>大きい手紙なので、アプリがコピーしておきました。下のボタンを押すと、小さく「ペースト」と出るので、それも押してください。</div>
-<div lang="en"><b>Paste your letter</b><br>It's a large letter, so the app copied it for you. Tap the button, then tap the small Paste bubble that iPhone shows.</div>
+<div lang="ja"><b>手紙を貼り付けてください</b><br>自動で受け取れなかったので、アプリがコピーしておいた手紙を使います。下のボタンを押すと、小さく「ペースト」と出るので、それも押してください。</div>
+<div lang="en"><b>Paste your letter</b><br>It couldn't be received automatically, but the app copied it for you. Tap the button, then tap the small Paste bubble that iPhone shows.</div>
 <button id="pastebtn"><span lang="ja">貼り付ける</span><span lang="en">Paste</span></button>
 <div style="font-size:.88em;color:#555"><span lang="ja">うまくいかないときは、下の欄を長押しして「ペースト」を選んでください。</span><span lang="en">If that doesn't work, press and hold the box below and choose Paste.</span></div>
 <div id="pasteerr" style="color:#900" hidden></div></div>
@@ -65,7 +67,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" class="wait"><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v17</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v18</p>
 <script>
 // ウォレットのアドレス欄は長いURLの後ろだけを見せるので、読み終わったら短くして kzhskt.app が見えるようにする。
 // 中身はこのタブの中に覚えておき、再読み込みしても元に戻せるようにする。
@@ -110,12 +112,13 @@ $("agree").onchange = refresh;
 // 前後に余分な文字が付いて貼られても、SVGの部分だけを使う
 const pickSvg = (t) => { const a = t.indexOf("<svg"), b = t.lastIndexOf("</svg>"); return a >= 0 && b > a ? t.slice(a, b + 6) : t; };
 let wanted = "";   // アプリが渡した目印（SHA-256の先頭16文字）
+const sha16 = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
 async function pasted(t) {
   const s = pickSvg(t), e = $("pasteerr");
   const bad = (m) => { setSvg(""); $("nosvg").hidden = true; e.textContent = m; e.hidden = false; };
   if (wanted) {
     if (!s.startsWith("<svg")) return bad(L("手紙がコピーされていないようです。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "The letter doesn't seem to be copied. Go back to the app and tap the wallet button again."));
-    const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
+    const h = await sha16(s);
     if (h !== wanted) return bad(L("アプリで開いた手紙と違うものが貼られました。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "That isn't the letter you opened from the app. Go back to the app and tap the wallet button again."));
     $("pastebox").hidden = true; $("paste").hidden = true;
     document.body.classList.remove("needpaste"); window.scrollTo(0, 0);
@@ -135,8 +138,15 @@ $("pastebtn").onclick = async () => {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("t")) $("title").value = h.get("t");
   try { setSvg(h.get("d") ? b64urlToText(h.get("d")) : ""); } catch (e) { setSvg(""); }
-  if (/^[0-9a-f]{16}$/.test(h.get("p") || "")) { wanted = h.get("p"); $("pastebox").hidden = false; $("nosvg").hidden = true; document.body.classList.add("needpaste"); }
-  if (h.get("z")) unpack(h.get("z")).then(setSvg).catch(() => setSvg(""));
+  const toPaste = () => { document.body.classList.remove("receiving"); setSvg(""); $("nosvg").hidden = true; $("pastebox").hidden = false; document.body.classList.add("needpaste"); };
+  if (/^[0-9a-f]{16}$/.test(h.get("p") || "")) wanted = h.get("p");
+  if (h.get("z")) {
+    document.body.classList.add("receiving"); $("receiving").hidden = false;
+    unpack(h.get("z")).then(async (t) => {
+      if (wanted && (await sha16(t)) !== wanted) throw new Error("mismatch");
+      document.body.classList.remove("receiving"); $("receiving").hidden = true; setSvg(t);
+    }).catch(() => { $("receiving").hidden = true; wanted ? toPaste() : (document.body.classList.remove("receiving"), setSvg("")); });
+  } else if (wanted) toPaste();
 }
 
 function show(html, cls) { const o = $("out"); o.hidden = false; o.className = "box " + (cls || ""); o.innerHTML = html; }
