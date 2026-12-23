@@ -56,7 +56,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v10</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v11</p>
 <script src="../common.js?v=9"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
@@ -126,7 +126,7 @@ $("mint").onclick = async () => {
       $("mint").innerHTML = label; refresh();
       return status(L("記録できませんでした（手数料が不足している可能性があります）。画像は載っていません。", "It failed (you may not have enough for the fee). Nothing was stored.") + tx, "err");
     }
-    const log = (r.logs || []).find((l) => l.topics && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
+    const log = (r.logs || []).find((l) => l.topics && l.topics.length === 4 && String(l.address).toLowerCase() === NET.contract.toLowerCase() && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
     await finished(h, log ? BigInt(log.topics[3]).toString() : null);
   } catch (e) {
     if (h) {   // 送信後の失敗。二重にミントしないよう、ボタンは戻さない
