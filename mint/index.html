@@ -33,7 +33,7 @@ if (/[#&][zp]=/.test(location.hash)) {
   setTimeout(() => { const e = document.getElementById("slow"); if (e) e.hidden = false; }, 15000);
 }
 </script>
-<h1><span lang="ja">オンチェーンに刻む</span><span lang="en">Inscribe On-Chain</span> <span id="net" class="net"></span></h1>
+<h1><span lang="ja">オンチェーンに刻む</span><span lang="en">Mint On-Chain</span> <span id="net" class="net"></span></h1>
 <div id="notready" class="box warn" hidden><span lang="ja">このネットワークは、まだ準備中です。</span><span lang="en">Coming soon. This network isn't available yet.</span></div>
 <div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
 <div id="receiving" class="box" role="status"><div class="spin"></div><b><span lang="ja">作品を受け取っています</span><span lang="en">Receiving your piece</span></b><br><span lang="ja">このまま閉じずにお待ちください。</span><span lang="en">Please wait and keep this page open.</span>
@@ -66,7 +66,7 @@ if (/[#&][zp]=/.test(location.hash)) {
 承認する前なら、いつでもやめられます。</div>
 <div lang="en"><b>What happens next</b><br>
 ① <b>Connect</b>: this page learns your wallet's public address. No money moves.<br>
-② <b>Inscribe (Mint)</b>: the amount sent is <b>0 ETH</b>. You pay <b>only the network fee</b>. None of your other money or NFTs move.<br>
+② <b>Mint</b>: the amount sent is <b>0 ETH</b>. You pay <b>only the network fee</b>. None of your other money or NFTs move.<br>
 You can stop at any time before you approve.</div>
 </div>
 <div class="box err">
@@ -84,9 +84,9 @@ You can stop at any time before you approve.</div>
 • Your wallet shows a warning you can't judge</div>
 </div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
-<button id="mint" class="wait"><span lang="ja">② 刻む（ミント）</span><span lang="en">② Inscribe (Mint)</span></button>
+<button id="mint" class="wait"><span lang="ja">② 刻む（ミント）</span><span lang="en">② Mint</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v23</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v24</p>
 <script src="../common.js?v=16"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
@@ -198,10 +198,10 @@ $("mint").onclick = async () => {
     $("mint").textContent = L("ウォレットの承認を待っています…", "Waiting for your approval…");
     const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
     before = await mine().catch(() => null);
-    h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けて「刻む（ミント）」の確認画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the Inscribe (Mint) confirmation will appear.")));
+    h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けて「刻む（ミント）」の確認画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the Mint confirmation will appear.")));
     const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
     $("mint").textContent = L("記録しています…", "Recording…");
-    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't inscribe again (usually a few seconds).") + tx);
+    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
     const r = await waitReceipt(h);
     if (r.status !== "0x1") {
       $("mint").innerHTML = label; busy = false; refresh();
@@ -212,7 +212,7 @@ $("mint").onclick = async () => {
   } catch (e) {
     if (h) {   // 送信後の失敗。二重にミントしないよう、ボタンは戻さない
       $("mint").textContent = L("送信済み", "Sent");
-      return status("<b>" + L("送信は済んでいます。もう一度刻まないでください。", "It was already sent. Please don't inscribe again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
+      return status("<b>" + L("送信は済んでいます。もう一度刻まないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
     }
     const relayed = /relay|gas station|sentinel|timeout/i.test(e.message || "");
     if (relayed && before !== null) {
