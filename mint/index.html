@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>刻む｜オンチェーンに載せる</title>
+<title>Kizamu</title>
 <link rel="icon" href="../icon.png"><link rel="apple-touch-icon" href="../icon.png">
 <style>:root{color-scheme:light}html{background:#fff;color:#222}
 body{font-family:-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:1em;line-height:1.6;color:#222}
@@ -11,14 +11,17 @@ input[type=text],textarea{width:100%;box-sizing:border-box;font-size:1em;padding
 .test{background:#0a7;}
 html[data-l="en"] [lang=ja],html[data-l="ja"] [lang=en]{display:none}
 body.done>:not(h1):not(#out){display:none!important}
+body.needpaste>:not(h1):not(#pastebox):not(#paste){display:none!important}
+button.wait{background:#aaa}
 </style>
 <h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
 <div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
 <div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
 <div id="pastebox" class="box ok" hidden>
-<div lang="ja"><b>手紙を貼り付けてください</b><br>大きい手紙なので、アプリがコピーしておきました。下のボタンを押し、iPhoneに聞かれたら「ペースト」を選びます。</div>
-<div lang="en"><b>Paste your letter</b><br>It's a large letter, so the app copied it for you. Tap the button and choose Paste if iPhone asks.</div>
+<div lang="ja"><b>手紙を貼り付けてください</b><br>大きい手紙なので、アプリがコピーしておきました。下のボタンを押すと、小さく「ペースト」と出るので、それも押してください。</div>
+<div lang="en"><b>Paste your letter</b><br>It's a large letter, so the app copied it for you. Tap the button, then tap the small Paste bubble that iPhone shows.</div>
 <button id="pastebtn"><span lang="ja">貼り付ける</span><span lang="en">Paste</span></button>
+<div style="font-size:.88em;color:#555"><span lang="ja">うまくいかないときは、下の欄を長押しして「ペースト」を選んでください。</span><span lang="en">If that doesn't work, press and hold the box below and choose Paste.</span></div>
 <div id="pasteerr" style="color:#900" hidden></div></div>
 <textarea id="paste" rows="4" placeholder="ここにSVGを貼り付け（アプリから自動で入った場合は不要）"></textarea>
 <img id="preview" alt="プレビュー" hidden>
@@ -60,9 +63,9 @@ You can stop at any time before you approve.</div>
 • Your wallet shows a warning you can't judge</div>
 </div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
-<button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
+<button id="mint" class="wait"><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v15</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v16</p>
 <script src="../common.js?v=14"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
@@ -88,7 +91,12 @@ function setSvg(s) {
     : `<span style="color:#900">${L("SVGの形式でないか、上限を超えています。上限: ", "Not an SVG, or over the limit. Limit: ")}${MAX.toLocaleString()} bytes</span>`) : "";
   window.svgOk = ok; refresh();
 }
-function refresh() { $("mint").disabled = !(window.svgOk && $("agree").checked && NET.contract && account); }
+let busy = false;   // 承認待ち・送信後は押せない
+const missing = () => !NET.contract ? [L("このネットワークは、まだ準備中です。", "This network isn't available yet."), "notready"]
+  : !window.svgOk ? [L("手紙がまだ入っていません。上の欄に貼り付けてください。", "There's no letter yet. Paste it in the box above."), "paste"]
+  : !$("agree").checked ? [L("「上の内容を理解しました」にチェックを入れてください。", "Please check \"I understand the above\"."), "agree"]
+  : !account ? [L("先に「① ウォレットを接続」を押してください。", "Tap Connect Wallet first."), "connect"] : null;
+function refresh() { $("mint").disabled = busy; $("mint").className = missing() ? "wait" : ""; }
 $("agree").onchange = refresh;
 // 前後に余分な文字が付いて貼られても、SVGの部分だけを使う
 const pickSvg = (t) => { const a = t.indexOf("<svg"), b = t.lastIndexOf("</svg>"); return a >= 0 && b > a ? t.slice(a, b + 6) : t; };
@@ -101,6 +109,7 @@ async function pasted(t) {
     const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
     if (h !== wanted) return bad(L("アプリで開いた手紙と違うものが貼られました。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "That isn't the letter you opened from the app. Go back to the app and tap the wallet button again."));
     $("pastebox").hidden = true; $("paste").hidden = true;
+    document.body.classList.remove("needpaste"); window.scrollTo(0, 0);
   }
   e.hidden = true;
   setSvg(s);
@@ -117,7 +126,7 @@ $("pastebtn").onclick = async () => {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("t")) $("title").value = h.get("t");
   try { setSvg(h.get("d") ? b64urlToText(h.get("d")) : ""); } catch (e) { setSvg(""); }
-  if (/^[0-9a-f]{16}$/.test(h.get("p") || "")) { wanted = h.get("p"); $("pastebox").hidden = false; $("nosvg").hidden = true; $("paste").hidden = true; }
+  if (/^[0-9a-f]{16}$/.test(h.get("p") || "")) { wanted = h.get("p"); $("pastebox").hidden = false; $("nosvg").hidden = true; document.body.classList.add("needpaste"); }
   if (h.get("z")) unpack(h.get("z")).then(setSvg).catch(() => setSvg(""));
 }
 
@@ -131,6 +140,9 @@ async function showFee() {
     const price = await provider().request({ method: "eth_gasPrice" });
     const eth = Number(BigInt(gas) * BigInt(price)) / 1e18;
     if (!(eth > 0)) return;
+    const fmt = (n) => Number(n.toPrecision(2)).toLocaleString("en", { maximumFractionDigits: 10 }) + " ETH";
+    const have = Number(BigInt(await provider().request({ method: "eth_getBalance", params: [account, "latest"] }))) / 1e18;
+    if (have < eth) $("out").innerHTML += `<br><b style="color:#900">${L("残高が手数料に足りないようです（残高 ", "Your balance looks too low for the fee (balance ")}${fmt(have)}${L("）。ウォレットが手数料を負担してくれる場合は、そのまま進めます。", "). If your wallet covers the fee, you can still continue.")}</b>`;
     $("out").innerHTML += "<br>" + L("いまの手数料の目安: 約 ", "Estimated fee now: about ") + "<b>" + Number(eth.toPrecision(2)).toLocaleString("en", { maximumFractionDigits: 10 }) + " ETH</b>";
   } catch (e) {}
 }
@@ -141,6 +153,9 @@ $("connect").onclick = async () => {
 const svgSrc = (s) => "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(s), (c) => String.fromCharCode(c)).join(""));
 function status(html, cls) { show(html, cls); $("out").scrollIntoView({ behavior: "smooth", block: "center" }); }
 $("mint").onclick = async () => {
+  const why = missing();
+  if (why) { show(why[0], "err"); $(why[1]).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  busy = true;
   let h = null;
   const label = $("mint").innerHTML;
   try {
@@ -153,7 +168,7 @@ $("mint").onclick = async () => {
     status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
     const r = await waitReceipt(h);
     if (r.status !== "0x1") {
-      $("mint").innerHTML = label; refresh();
+      $("mint").innerHTML = label; busy = false; refresh();
       return status(L("記録できませんでした（手数料が不足している可能性があります）。画像は載っていません。", "It failed (you may not have enough for the fee). Nothing was stored.") + tx, "err");
     }
     const log = (r.logs || []).find((l) => l.topics && l.topics.length === 4 && String(l.address).toLowerCase() === NET.contract.toLowerCase() && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
@@ -163,8 +178,8 @@ $("mint").onclick = async () => {
       $("mint").textContent = L("送信済み", "Sent");
       return status("<b>" + L("送信は済んでいます。もう一度ミントしないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
     }
-    $("mint").innerHTML = label; refresh();
-    status(lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も載っておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
+    $("mint").innerHTML = label; busy = false; refresh();
+    status(lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も載っておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : /insufficient funds/i.test(e.message || "") ? L("手数料に使うETHが足りません。何も載っておらず、手数料もかかっていません。", "There isn't enough ETH for the fee. Nothing was stored and there was no fee.") : e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
   }
 };
 // 完了画面。入力欄や注意を隠し、ブロックチェーンから読み出した画像を見せる
