@@ -26,21 +26,21 @@ try { if (!location.search && !location.hash && sessionStorage.getItem(KEEP)) hi
 function shorten() {
   try { sessionStorage.setItem(KEEP, location.search + location.hash); history.replaceState(null, "", location.pathname); } catch (e) {}   // 覚えられなければ短くしない
 }
-// 手紙が届く予定なら、ページの準備が終わる前から「受け取っています」を出す（何も出ないと閉じられてしまう）
+// 作品が届く予定なら、ページの準備が終わる前から「受け取っています」を出す（何も出ないと閉じられてしまう）
 document.documentElement.dataset.l = /[?&]lang=ja/.test(location.search) || (!/[?&]lang=/.test(location.search) && /^ja/i.test(navigator.language)) ? "ja" : "en";
 if (/[#&][zp]=/.test(location.hash)) {
   document.documentElement.classList.add("receiving");
   setTimeout(() => { const e = document.getElementById("slow"); if (e) e.hidden = false; }, 15000);
 }
 </script>
-<h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
-<div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
+<h1><span lang="ja">オンチェーンに刻む</span><span lang="en">Inscribe On-Chain</span> <span id="net" class="net"></span></h1>
+<div id="notready" class="box warn" hidden><span lang="ja">このネットワークは、まだ準備中です。</span><span lang="en">Coming soon. This network isn't available yet.</span></div>
 <div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
-<div id="receiving" class="box" role="status"><div class="spin"></div><b><span lang="ja">手紙を受け取っています</span><span lang="en">Receiving your letter</span></b><br><span lang="ja">このまま閉じずにお待ちください。</span><span lang="en">Please wait and keep this page open.</span>
+<div id="receiving" class="box" role="status"><div class="spin"></div><b><span lang="ja">作品を受け取っています</span><span lang="en">Receiving your piece</span></b><br><span lang="ja">このまま閉じずにお待ちください。</span><span lang="en">Please wait and keep this page open.</span>
 <div id="slow" hidden><br><span lang="ja">時間がかかっています。しばらく待っても変わらないときは、アプリに戻って、もう一度ウォレットを開くボタンを押してください。</span><span lang="en">This is taking a while. If nothing changes, go back to the app and tap the wallet button again.</span></div></div>
 <div id="pastebox" class="box ok" hidden>
-<div lang="ja"><b>手紙を貼り付けてください</b><br>自動で受け取れなかったので、アプリがコピーしておいた手紙を使います。下のボタンを押すと、小さく「ペースト」と出るので、それも押してください。</div>
-<div lang="en"><b>Paste your letter</b><br>It couldn't be received automatically, but the app copied it for you. Tap the button, then tap the small Paste bubble that iPhone shows.</div>
+<div lang="ja"><b>作品を貼り付けてください</b><br>自動で受け取れなかったので、アプリがコピーしておいた作品を使います。下のボタンを押すと、小さく「ペースト」と出るので、それも押してください。</div>
+<div lang="en"><b>Paste your piece</b><br>It couldn't be received automatically, but the app copied it for you. Tap the button, then tap the small Paste bubble that iPhone shows.</div>
 <button id="pastebtn"><span lang="ja">貼り付ける</span><span lang="en">Paste</span></button>
 <div style="font-size:.88em;color:#555"><span lang="ja">うまくいかないときは、下の欄を長押しして「ペースト」を選んでください。</span><span lang="en">If that doesn't work, press and hold the box below and choose Paste.</span></div>
 <div id="pasteerr" style="color:#900" hidden></div></div>
@@ -51,7 +51,7 @@ if (/[#&][zp]=/.test(location.hash)) {
 <div class="box warn">
 <div lang="ja"><b>これは「フルオンチェーン」です。</b>この画像のデータそのものが、ブロックチェーンに保存されます。<br>
 ・誰でも見られ、<b>後から削除も変更もできません</b>。<br>
-・住所・連絡先・秘密・他人の顔写真は載せないでください。<br>
+・住所・連絡先・秘密・他人の顔写真は入れないでください。<br>
 ・NFTは法的な遺言書の代わりにはなりません。</div>
 <div lang="en"><b>This is fully on-chain.</b> The image data itself is stored on the blockchain.<br>
 • Anyone can see it, and it <b>can never be deleted or changed</b>.<br>
@@ -62,11 +62,11 @@ if (/[#&][zp]=/.test(location.hash)) {
 <div class="box ok">
 <div lang="ja"><b>このあと起きること</b><br>
 ① <b>接続</b>: ページにあなたのウォレットの公開アドレスが伝わります。お金は動きません。<br>
-② <b>ミント</b>: 送る金額は <b>0 ETH</b>。払うのは<b>ネットワークの手数料だけ</b>で、ほかのお金やNFTは動きません。<br>
+② <b>刻む（ミント）</b>: 送る金額は <b>0 ETH</b>。払うのは<b>ネットワークの手数料だけ</b>で、ほかのお金やNFTは動きません。<br>
 承認する前なら、いつでもやめられます。</div>
 <div lang="en"><b>What happens next</b><br>
 ① <b>Connect</b>: this page learns your wallet's public address. No money moves.<br>
-② <b>Mint</b>: the amount sent is <b>0 ETH</b>. You pay <b>only the network fee</b>. None of your other money or NFTs move.<br>
+② <b>Inscribe (Mint)</b>: the amount sent is <b>0 ETH</b>. You pay <b>only the network fee</b>. None of your other money or NFTs move.<br>
 You can stop at any time before you approve.</div>
 </div>
 <div class="box err">
@@ -84,13 +84,13 @@ You can stop at any time before you approve.</div>
 • Your wallet shows a warning you can't judge</div>
 </div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
-<button id="mint" class="wait"><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
+<button id="mint" class="wait"><span lang="ja">② 刻む（ミント）</span><span lang="en">② Inscribe (Mint)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v21</p>
-<script src="../common.js?v=14"></script>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v23</p>
+<script src="../common.js?v=16"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
-document.title = L("刻む｜オンチェーンに載せる", "Kizamu | Put It On-Chain");
+document.title = L("刻む", "Kizamu");
 $("paste").placeholder = L("ここにSVGを貼り付け（アプリから自動で入った場合は不要）", "Paste the SVG here (not needed if the image already appears)");
 $("preview").alt = L("プレビュー", "Preview");
 $("title").value = L("刻む", "Kizamu");
@@ -114,7 +114,7 @@ function setSvg(s) {
 }
 let busy = false;   // 承認待ち・送信後は押せない
 const missing = () => !NET.contract ? [L("このネットワークは、まだ準備中です。", "This network isn't available yet."), "notready"]
-  : !window.svgOk ? [L("手紙がまだ入っていません。上の欄に貼り付けてください。", "There's no letter yet. Paste it in the box above."), "paste"]
+  : !window.svgOk ? [L("作品がまだ入っていません。上の欄に貼り付けてください。", "There's no piece yet. Paste it in the box above."), "paste"]
   : !$("agree").checked ? [L("「上の内容を理解しました」にチェックを入れてください。", "Please check \"I understand the above\"."), "agree"]
   : !account ? [L("先に「① ウォレットを接続」を押してください。", "Tap Connect Wallet first."), "connect"] : null;
 function refresh() { $("mint").disabled = busy; $("mint").className = missing() ? "wait" : ""; }
@@ -127,9 +127,9 @@ async function pasted(t) {
   const s = pickSvg(t), e = $("pasteerr");
   const bad = (m) => { setSvg(""); $("nosvg").hidden = true; e.textContent = m; e.hidden = false; };
   if (wanted) {
-    if (!s.startsWith("<svg")) return bad(L("手紙がコピーされていないようです。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "The letter doesn't seem to be copied. Go back to the app and tap the wallet button again."));
+    if (!s.startsWith("<svg")) return bad(L("作品がコピーされていないようです。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "The piece doesn't seem to be copied. Go back to the app and tap the wallet button again."));
     const h = await sha16(s);
-    if (h !== wanted) return bad(L("アプリで開いた手紙と違うものが貼られました。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "That isn't the letter you opened from the app. Go back to the app and tap the wallet button again."));
+    if (h !== wanted) return bad(L("アプリで開いた作品と違うものが貼られました。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "That isn't the piece you opened from the app. Go back to the app and tap the wallet button again."));
     $("pastebox").hidden = true; $("paste").hidden = true;
     document.body.classList.remove("needpaste"); window.scrollTo(0, 0);
   }
@@ -198,33 +198,33 @@ $("mint").onclick = async () => {
     $("mint").textContent = L("ウォレットの承認を待っています…", "Waiting for your approval…");
     const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
     before = await mine().catch(() => null);
-    h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けてミントの画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the mint screen will appear.")));
+    h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けて「刻む（ミント）」の確認画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the Inscribe (Mint) confirmation will appear.")));
     const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
     $("mint").textContent = L("記録しています…", "Recording…");
-    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
+    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't inscribe again (usually a few seconds).") + tx);
     const r = await waitReceipt(h);
     if (r.status !== "0x1") {
       $("mint").innerHTML = label; busy = false; refresh();
-      return status(L("記録できませんでした（手数料が不足している可能性があります）。画像は載っていません。", "It failed (you may not have enough for the fee). Nothing was stored.") + tx, "err");
+      return status(L("記録できませんでした（手数料が不足している可能性があります）。画像は刻まれていません。", "It failed (you may not have enough for the fee). Nothing was stored.") + tx, "err");
     }
     const log = (r.logs || []).find((l) => l.topics && l.topics.length === 4 && String(l.address).toLowerCase() === NET.contract.toLowerCase() && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
     await finished(h, log ? BigInt(log.topics[3]).toString() : null);
   } catch (e) {
     if (h) {   // 送信後の失敗。二重にミントしないよう、ボタンは戻さない
       $("mint").textContent = L("送信済み", "Sent");
-      return status("<b>" + L("送信は済んでいます。もう一度ミントしないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
+      return status("<b>" + L("送信は済んでいます。もう一度刻まないでください。", "It was already sent. Please don't inscribe again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
     }
     const relayed = /relay|gas station|sentinel|timeout/i.test(e.message || "");
     if (relayed && before !== null) {
-      status(L("ウォレットから「送れなかった」と返ってきました。本当に載っていないか確かめています。お待ちください…", "Your wallet says it couldn't send this. Checking whether it was stored anyway. Please wait…"));
+      status(L("ウォレットから「送れなかった」と返ってきました。本当に刻まれていないか確かめています。お待ちください…", "Your wallet says it couldn't send this. Checking whether it was stored anyway. Please wait…"));
       const id = await landed(before);
       if (id) return finished(null, id);
     }
     $("mint").innerHTML = label; busy = false; refresh();
-    status(relayed ? L("ウォレットが手数料を肩代わりして送る仕組みで、送れませんでした。手紙は載っておらず、手数料もかかっていません。少し待ってもう一度試すか、アプリの「サイズ」を小さくしてください。", "Your wallet's fee-paying service couldn't send this. Nothing was stored and there was no fee. Try again in a moment, or choose a smaller Size in the app.") + `<br><small>${esc(e.message)}</small>` : lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も載っておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : /insufficient funds/i.test(e.message || "") ? L("手数料に使うETHが足りません。何も載っておらず、手数料もかかっていません。", "There isn't enough ETH for the fee. Nothing was stored and there was no fee.") : e.code !== 4001 && lowFunds ? lowFunds + L("何も載っておらず、手数料もかかっていません。", " Nothing was stored and there was no fee.") + `<br><small>${esc(e.message)}</small>` : e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
+    status(relayed ? L("ウォレットが手数料を肩代わりして送る仕組みで、送れませんでした。作品は刻まれておらず、手数料もかかっていません。少し待ってもう一度試すか、アプリの「サイズ」を小さくしてください。", "Your wallet's fee-paying service couldn't send this. Nothing was stored and there was no fee. Try again in a moment, or choose a smaller Size in the app.") + `<br><small>${esc(e.message)}</small>` : lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も刻まれておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : /insufficient funds/i.test(e.message || "") ? L("手数料に使うETHが足りません。何も刻まれておらず、手数料もかかっていません。", "There isn't enough ETH for the fee. Nothing was stored and there was no fee.") : e.code !== 4001 && lowFunds ? lowFunds + L("何も刻まれておらず、手数料もかかっていません。", " Nothing was stored and there was no fee.") + `<br><small>${esc(e.message)}</small>` : e.code === 4001 ? L("承認をやめました。何も刻まれておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
   }
 };
-// 「失敗」と返ってきても、代行の送信があとから通ることがある。二重に載せないよう、少し待って自分の手紙が増えていないか確かめる
+// 「失敗」と返ってきても、代行の送信があとから通ることがある。二重に刻まないよう、少し待って自分の作品が増えていないか確かめる
 const num = async (data) => BigInt(await readCall(data));
 const mine = () => num("0x70a08231" + account.slice(2).toLowerCase().padStart(64, "0"));   // balanceOf
 async function landed(before) {
@@ -248,10 +248,10 @@ async function finished(h, id) {
   // 別のページから戻っても、入力画面に戻って二重にミントしないように、URLを完了済みに変える
   if (id) history.replaceState(null, "", `?net=${netKey}&lang=${LANG}&done=${id}`);
   shorten();
-  show(`<div style="font-size:1.4em"><b>✓ ${L("載りました！", "It's on-chain!")}</b></div>${id ? L("あなたの手紙は ", "Your letter is ") + "<b>#" + esc(id) + "</b>" + L(" です。", ".") : ""}${NET.test ? "<br>" + L("（テスト用のネットワークです）", "(on the test network)") : ""}
-<div id="chain">${id ? L("ブロックチェーンから読み出しています…", "Reading it back from the blockchain…") : ""}</div>${id ? `<button id="send">${L("この手紙のリンクを送る", "Send This Letter's Link")}</button><p id="sendurl" style="word-break:break-all;-webkit-user-select:all" hidden></p>
-<p><a href="../letter/?net=${netKey}&id=${id}&lang=${LANG}">${L("手紙のページを開く", "Open the letter's page")}</a><br><a href="kizamu://letter?net=${netKey}&id=${id}">${L("「刻む」アプリに保存する", "Save it in the Kizamu app")}</a><br><small>${NET.test ? L("アプリが開かないときは、手紙のリンクをコピーして、アプリのメニュー「載せた手紙」に貼り付けてください。", "If the app doesn't open, copy the letter's link and paste it under My Letters in the app's menu.") : L("アプリが開かないときは、アプリのメニュー「載せた手紙」に番号 ", "If the app doesn't open, enter number ") + esc(id) + L(" を入れてください。", " under My Letters in the app's menu.")}</small></p>` : ""}<p>${links}</p>${L("このページは閉じて大丈夫です。", "You can close this page.")}`, "ok");
-  if (id) $("send").onclick = () => shareLink(`https://kzhskt.app/kizamu/letter/?net=${netKey}&id=${id}`, $("send"), $("sendurl"));
+  show(`<div style="font-size:1.4em"><b>✓ ${L("刻まれました！", "It's on-chain!")}</b></div>${id ? L("あなたの作品は ", "Your piece is ") + "<b>#" + esc(id) + "</b>" + L(" です。", ".") : ""}${NET.test ? "<br>" + L("（テスト用のネットワークです）", "(on the test network)") : ""}
+<div id="chain">${id ? L("ブロックチェーンから読み出しています…", "Reading it back from the blockchain…") : ""}</div>${id ? `<button id="send">${L("この作品のリンクを送る", "Send This Piece's Link")}</button><p id="sendurl" style="word-break:break-all;-webkit-user-select:all" hidden></p>
+<p><a href="../view/?net=${netKey}&id=${id}&lang=${LANG}">${L("作品のページを開く", "Open the piece's page")}</a><br><a href="kizamu://piece?net=${netKey}&id=${id}">${L("「刻む」アプリに保存する", "Save it in the Kizamu app")}</a><br><small>${NET.test ? L("アプリが開かないときは、作品のリンクをコピーして、アプリのメニュー「刻んだ作品」に貼り付けてください。", "If the app doesn't open, copy the piece's link and paste it under My Pieces in the app's menu.") : L("アプリが開かないときは、アプリのメニュー「刻んだ作品」に番号 ", "If the app doesn't open, enter number ") + esc(id) + L(" を入れてください。", " under My Pieces in the app's menu.")}</small></p>` : ""}<p>${links}</p>${L("このページは閉じて大丈夫です。", "You can close this page.")}`, "ok");
+  if (id) $("send").onclick = () => shareLink(`https://kzhskt.app/kizamu/view/?net=${netKey}&id=${id}`, $("send"), $("sendurl"));
   window.scrollTo(0, 0);
   if (!id) return;
   const saved = await readSvg(id);

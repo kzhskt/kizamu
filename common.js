@@ -111,7 +111,7 @@ async function readSvg(id) {
   return null;
 }
 
-// 手紙を読む（ウォレット不要）。まだ無い番号なら null、通信できなければ例外。tokenURI(uint256) = 0xc87b56dd
+// 作品を読む（ウォレット不要）。まだ無い番号なら null、通信できなければ例外。tokenURI(uint256) = 0xc87b56dd
 async function readLetter(id) {
   let last, missing = 0;
   for (const url of [NET.rpc, NET.rpc2, NET.rpc, NET.rpc2].filter(Boolean)) {
@@ -119,7 +119,7 @@ async function readLetter(id) {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: NET.contract, data: "0xc87b56dd" + word(id) }, "latest"] }) });
       const j = await r.json();
-      if (j.error && /revert|nonexistent/i.test(j.error.message || "")) {   // 載せた直後は反映が遅れることがあるので、少し待って確かめ直す
+      if (j.error && /revert|nonexistent/i.test(j.error.message || "")) {   // 刻んだ直後は反映が遅れることがあるので、少し待って確かめ直す
         if (++missing >= 3) return null;
         await new Promise((r) => setTimeout(r, 1800));
         continue;
@@ -157,7 +157,7 @@ async function unpack(z) {
   const b = Uint8Array.from(atob(z.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
 }
-// ウォレットは手数料の枠を多めに取るが、大きい手紙では1回の上限（約1,677万）を超えて断られるので、こちらで指定する
+// ウォレットは手数料の枠を多めに取るが、大きい作品では1回の上限（約1,677万）を超えて断られるので、こちらで指定する
 const TX_GAS_CAP = 16700000n;
 async function gasFor(tx) {
   try {
