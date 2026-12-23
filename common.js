@@ -3,19 +3,21 @@
 const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
 const L = (ja, en) => (LANG === "ja" ? ja : en);
 const NETS = {
-  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", rpc: "https://sepolia.base.org",
+  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", rpc: "https://sepolia.base.org", rpc2: "https://base-sepolia-rpc.publicnode.com",
     explorer: "https://sepolia.basescan.org", test: true, contract: "0xa5b4aec0fe7d72ce69b2b06e946c3ff960ed81c8",
     opensea: () => "" },  // OpenSeaは2025年7月にテストネット対応を終了
-  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", rpc: "https://mainnet.base.org",
+  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", rpc: "https://mainnet.base.org", rpc2: "https://base-rpc.publicnode.com",
     explorer: "https://basescan.org", test: false, contract: "",
     opensea: (a, i) => `https://opensea.io/assets/base/${a}/${i}` },
   local: { name: "ローカル開発", chainId: "0x7a69", chainName: "Local", rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
     opensea: () => "" },
 };
 const qs = new URLSearchParams(location.search);
-const netKey = NETS[qs.get("net")] ? qs.get("net") : "sepolia";
+// local は開発用。公開サイトでは使わせない
+const isDev = ["localhost", "127.0.0.1"].includes(location.hostname);
+const netKey = Object.keys(NETS).includes(qs.get("net")) && (qs.get("net") !== "local" || isDev) ? qs.get("net") : "sepolia";
 const NET = NETS[netKey];
-if (netKey === "local" && qs.get("c")) NET.contract = qs.get("c");
+if (netKey === "local" && /^0x[0-9a-fA-F]{40}$/.test(qs.get("c") || "")) NET.contract = qs.get("c");
 
 const $ = (id) => document.getElementById(id);
 const provider = () => (window.phantom && window.phantom.ethereum) || window.ethereum;
@@ -107,6 +109,38 @@ async function readSvg(id) {
     } catch (e) { await new Promise((r) => setTimeout(r, 1500)); }   // 反映待ち
   }
   return null;
+}
+
+// 手紙を読む（ウォレット不要）。まだ無い番号なら null、通信できなければ例外。tokenURI(uint256) = 0xc87b56dd
+async function readLetter(id) {
+  let last, missing = 0;
+  for (const url of [NET.rpc, NET.rpc2, NET.rpc, NET.rpc2].filter(Boolean)) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: NET.contract, data: "0xc87b56dd" + word(id) }, "latest"] }) });
+      const j = await r.json();
+      if (j.error && /revert|nonexistent/i.test(j.error.message || "")) {   // 載せた直後は反映が遅れることがあるので、少し待って確かめ直す
+        if (++missing >= 3) return null;
+        await new Promise((r) => setTimeout(r, 1800));
+        continue;
+      }
+      const h = (j.result || "").slice(2), n = parseInt(h.slice(64, 128), 16);
+      if (!n) throw new Error("empty");
+      const uri = new TextDecoder().decode(Uint8Array.from({ length: n }, (_, k) => parseInt(h.substr(128 + k * 2, 2), 16)));
+      const m = JSON.parse(b64urlToText(uri.split(",")[1]));
+      if (!String(m.image).startsWith("data:image/svg+xml;base64,")) throw new Error("image");
+      return { name: String(m.name || ""), image: m.image };
+    } catch (e) { last = e; await new Promise((r) => setTimeout(r, 500)); }
+  }
+  if (!last) return null;
+  throw last;
+}
+// 共有シート → だめならコピー → だめならURLを表示
+async function shareLink(url, button, box) {
+  if (navigator.share) { try { await navigator.share({ url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(url); button.textContent = L("リンクをコピーしました", "Link Copied"); setTimeout(() => { button.textContent = label; }, 2500); }
+  catch (e) { box.textContent = url; box.hidden = false; }
 }
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
