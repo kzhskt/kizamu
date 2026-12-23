@@ -3,13 +3,13 @@
 const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
 const L = (ja, en) => (LANG === "ja" ? ja : en);
 const NETS = {
-  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", rpc: "https://sepolia.base.org", rpc2: "https://base-sepolia-rpc.publicnode.com",
+  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", max: 24000, rpc: "https://sepolia.base.org", rpc2: "https://base-sepolia-rpc.publicnode.com",
     explorer: "https://sepolia.basescan.org", test: true, contract: "0xa5b4aec0fe7d72ce69b2b06e946c3ff960ed81c8",
     opensea: () => "" },  // OpenSeaは2025年7月にテストネット対応を終了
-  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", rpc: "https://mainnet.base.org", rpc2: "https://base-rpc.publicnode.com",
+  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", max: 60000, rpc: "https://mainnet.base.org", rpc2: "https://base-rpc.publicnode.com",
     explorer: "https://basescan.org", test: false, contract: "",
     opensea: (a, i) => `https://opensea.io/assets/base/${a}/${i}` },
-  local: { name: "ローカル開発", chainId: "0x7a69", chainName: "Local", rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
+  local: { name: "ローカル開発", chainId: "0x7a69", chainName: "Local", max: 60000, rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
     opensea: () => "" },
 };
 const qs = new URLSearchParams(location.search);
@@ -62,7 +62,7 @@ async function regrant() {
 const lacksGrant = (e) => /must provide an? (permitted )?Ethereum address/i.test((e && e.message) || "") || (e && e.code === 4100);
 // 送信する。許可がなくて断られたとき（＝何も送られていない）だけ、許可を取り直して1回だけやり直す
 async function sendTx(tx, onRegrant) {
-  const send = async () => { await assertChain(); return provider().request({ method: "eth_sendTransaction", params: [{ from: account, ...tx }] }); };
+  const send = async () => { await assertChain(); return provider().request({ method: "eth_sendTransaction", params: [{ from: account, ...tx, ...(await gasFor(tx)) }] }); };
   try { return await send(); }
   catch (e) {
     if (!lacksGrant(e)) throw e;
@@ -151,6 +151,19 @@ function encodeMint(title, svg) {
   const t = new TextEncoder().encode(title), s = new TextEncoder().encode(svg);
   const tPart = word(t.length) + padTo32(t), sPart = word(s.length) + padTo32(s);
   return "0x4737576e" + word(64) + word(64 + tPart.length / 2) + tPart + sPart;
+}
+// アプリから渡される、圧縮したSVG（deflate-raw + base64url）を元に戻す
+async function unpack(z) {
+  const b = Uint8Array.from(atob(z.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+}
+// ウォレットは手数料の枠を多めに取るが、大きい手紙では1回の上限（約1,677万）を超えて断られるので、こちらで指定する
+const TX_GAS_CAP = 16700000n;
+async function gasFor(tx) {
+  try {
+    const g = BigInt(await provider().request({ method: "eth_estimateGas", params: [{ from: account, ...tx }] })), want = g * 115n / 100n;
+    return { gas: "0x" + (want < TX_GAS_CAP ? want : g > TX_GAS_CAP ? g : TX_GAS_CAP).toString(16) };
+  } catch (e) { return {}; }
 }
 function b64urlToText(d) {
   const b = atob(d.replace(/-/g, "+").replace(/_/g, "/"));
