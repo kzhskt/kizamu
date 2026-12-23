@@ -67,7 +67,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" class="wait"><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v18</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v19</p>
 <script>
 // ウォレットのアドレス欄は長いURLの後ろだけを見せるので、読み終わったら短くして kzhskt.app が見えるようにする。
 // 中身はこのタブの中に覚えておき、再読み込みしても元に戻せるようにする。
@@ -175,12 +175,13 @@ $("mint").onclick = async () => {
   const why = missing();
   if (why) { show(why[0], "err"); $(why[1]).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   busy = true;
-  let h = null;
+  let h = null, before = null;
   const label = $("mint").innerHTML;
   try {
     $("mint").disabled = true;
     $("mint").textContent = L("ウォレットの承認を待っています…", "Waiting for your approval…");
     const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
+    before = await mine().catch(() => null);
     h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けてミントの画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the mint screen will appear.")));
     const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
     $("mint").textContent = L("記録しています…", "Recording…");
@@ -197,10 +198,33 @@ $("mint").onclick = async () => {
       $("mint").textContent = L("送信済み", "Sent");
       return status("<b>" + L("送信は済んでいます。もう一度ミントしないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
     }
+    const relayed = /relay|gas station|sentinel|timeout/i.test(e.message || "");
+    if (relayed && before !== null) {
+      status(L("ウォレットから「送れなかった」と返ってきました。本当に載っていないか確かめています。お待ちください…", "Your wallet says it couldn't send this. Checking whether it was stored anyway. Please wait…"));
+      const id = await landed(before);
+      if (id) return finished(null, id);
+    }
     $("mint").innerHTML = label; busy = false; refresh();
-    status(lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も載っておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : /insufficient funds/i.test(e.message || "") ? L("手数料に使うETHが足りません。何も載っておらず、手数料もかかっていません。", "There isn't enough ETH for the fee. Nothing was stored and there was no fee.") : e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
+    status(relayed ? L("ウォレットが手数料を肩代わりして送る仕組みで、送れませんでした。手紙は載っておらず、手数料もかかっていません。少し待ってもう一度試すか、アプリの「サイズ」を小さくしてください。", "Your wallet's fee-paying service couldn't send this. Nothing was stored and there was no fee. Try again in a moment, or choose a smaller Size in the app.") + `<br><small>${esc(e.message)}</small>` : lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も載っておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : /insufficient funds/i.test(e.message || "") ? L("手数料に使うETHが足りません。何も載っておらず、手数料もかかっていません。", "There isn't enough ETH for the fee. Nothing was stored and there was no fee.") : e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
   }
 };
+// 「失敗」と返ってきても、代行の送信があとから通ることがある。二重に載せないよう、少し待って自分の手紙が増えていないか確かめる
+const num = async (data) => BigInt(await readCall(data));
+const mine = () => num("0x70a08231" + account.slice(2).toLowerCase().padStart(64, "0"));   // balanceOf
+async function landed(before) {
+  for (let i = 0; i < 8; i++) {
+    await new Promise((x) => setTimeout(x, 3000));
+    try {
+      if ((await mine()) <= before) continue;
+      const last = await num("0x18160ddd");   // totalSupply
+      for (let id = last; id > 0n && id > last - 20n; id--) {
+        const o = await readCall("0x6352211e" + word(id));   // ownerOf
+        if (o.slice(-40).toLowerCase() === account.slice(2).toLowerCase() && (await readSvg(id)) === svg) return String(id);
+      }
+    } catch (e) {}
+  }
+  return null;
+}
 // 完了画面。入力欄や注意を隠し、ブロックチェーンから読み出した画像を見せる
 async function finished(h, id) {
   const links = [id && NET.explorer && `<a href="${NET.explorer}/token/${NET.contract}?a=${id}">${L("NFTのページ（BaseScan）", "NFT page (BaseScan)")}</a>`, h && NET.explorer && `<a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>`, id && NET.opensea(NET.contract, id) && `<a href="${NET.opensea(NET.contract, id)}">${L("OpenSeaで見る", "View on OpenSea")}</a>`].filter(Boolean).join("<br>");
