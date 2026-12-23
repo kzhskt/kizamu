@@ -15,6 +15,11 @@ body.done>:not(h1):not(#out){display:none!important}
 <h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
 <div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
 <div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
+<div id="pastebox" class="box ok" hidden>
+<div lang="ja"><b>手紙を貼り付けてください</b><br>大きい手紙なので、アプリがコピーしておきました。下のボタンを押し、iPhoneに聞かれたら「ペースト」を選びます。</div>
+<div lang="en"><b>Paste your letter</b><br>It's a large letter, so the app copied it for you. Tap the button and choose Paste if iPhone asks.</div>
+<button id="pastebtn"><span lang="ja">貼り付ける</span><span lang="en">Paste</span></button>
+<div id="pasteerr" style="color:#900" hidden></div></div>
 <textarea id="paste" rows="4" placeholder="ここにSVGを貼り付け（アプリから自動で入った場合は不要）"></textarea>
 <img id="preview" alt="プレビュー" hidden>
 <div id="info" class="box" hidden></div>
@@ -57,7 +62,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v14</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v15</p>
 <script src="../common.js?v=14"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
@@ -85,11 +90,34 @@ function setSvg(s) {
 }
 function refresh() { $("mint").disabled = !(window.svgOk && $("agree").checked && NET.contract && account); }
 $("agree").onchange = refresh;
-$("paste").oninput = () => setSvg($("paste").value);
+// 前後に余分な文字が付いて貼られても、SVGの部分だけを使う
+const pickSvg = (t) => { const a = t.indexOf("<svg"), b = t.lastIndexOf("</svg>"); return a >= 0 && b > a ? t.slice(a, b + 6) : t; };
+let wanted = "";   // アプリが渡した目印（SHA-256の先頭16文字）
+async function pasted(t) {
+  const s = pickSvg(t), e = $("pasteerr");
+  const bad = (m) => { setSvg(""); $("nosvg").hidden = true; e.textContent = m; e.hidden = false; };
+  if (wanted) {
+    if (!s.startsWith("<svg")) return bad(L("手紙がコピーされていないようです。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "The letter doesn't seem to be copied. Go back to the app and tap the wallet button again."));
+    const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
+    if (h !== wanted) return bad(L("アプリで開いた手紙と違うものが貼られました。アプリに戻って、もう一度ウォレットを開くボタンを押してください。", "That isn't the letter you opened from the app. Go back to the app and tap the wallet button again."));
+    $("pastebox").hidden = true; $("paste").hidden = true;
+  }
+  e.hidden = true;
+  setSvg(s);
+}
+$("paste").oninput = () => pasted($("paste").value);
+$("pastebtn").onclick = async () => {
+  try { await pasted(await navigator.clipboard.readText()); }
+  catch (x) {   // このブラウザではボタンから貼れない → 欄を長押しして貼ってもらう
+    $("pasteerr").textContent = L("ボタンから貼り付けられませんでした。下の欄を長押しして「ペースト」を選んでください。", "Couldn't paste with the button. Press and hold the box below and choose Paste.");
+    $("pasteerr").hidden = false; $("paste").hidden = false; $("paste").focus();
+  }
+};
 {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("t")) $("title").value = h.get("t");
   try { setSvg(h.get("d") ? b64urlToText(h.get("d")) : ""); } catch (e) { setSvg(""); }
+  if (/^[0-9a-f]{16}$/.test(h.get("p") || "")) { wanted = h.get("p"); $("pastebox").hidden = false; $("nosvg").hidden = true; $("paste").hidden = true; }
   if (h.get("z")) unpack(h.get("z")).then(setSvg).catch(() => setSvg(""));
 }
 
