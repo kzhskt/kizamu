@@ -166,6 +166,8 @@ async function showSvg(img, src, current = () => true) {
     }
   } catch (e) {}   // 確かめられなくても、そのまま見せる
   if (!current()) return;   // 待っている間に別の作品に替わった
+  // 短い文章の小さな作品は、文字が大きくなりすぎないところまで広げて、中央に置く
+  img.style.marginInline = "auto"; img.style.maxWidth = box && +box[1] < 360 ? `${Math.round(box[1] * 1.8)}px` : "";
   img.src = src;
   await img.decode().catch(() => {});
   img.hidden = false;
