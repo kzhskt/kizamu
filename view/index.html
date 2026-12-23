@@ -8,10 +8,10 @@ h1{font-size:1.2em;margin:.2em 0 .8em}#pic{width:100%;display:block;border-radiu
 button{font:inherit;font-size:.92em;padding:.5em 1.3em;margin:.6em 0;border:1px solid #8886;border-radius:2em;background:none;color:inherit}
 #note{margin:1.6em 0 .6em}footer{margin-top:4.5em;font-size:.78em;color:#888}footer p{margin:.5em 0}footer a{color:inherit}
 .sub{color:#777;font-size:.88em}.test{display:inline-block;background:#0a7;color:#fff;border-radius:1em;padding:.1em .8em;font-size:.8em}a{color:#0a7cff}
-#url{word-break:break-all;user-select:all;-webkit-user-select:all}</style><body>
-<h1 id="head"></h1><p id="msg"></p><img id="pic" alt="" hidden>
+#url{word-break:break-all;user-select:all;-webkit-user-select:all}#wait{padding:3em 0}.spin{width:34px;height:34px;margin:0 auto 1em;border:4px solid #0a7cff33;border-top-color:#0a7cff;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}</style><body>
+<h1 id="head"></h1><p id="msg"></p><div id="wait" role="status" hidden><div class="spin"></div><b id="w1"></b><br><span id="w2" class="sub"></span></div><img id="pic" alt="" hidden>
 <div id="after" hidden><p id="note"></p><button id="share"></button><p id="url" class="sub" hidden></p><footer><p id="links"></p><p id="who"></p></footer></div>
-<script src="../common.js?v=17"></script>
+<script src="../common.js?v=19"></script>
 <script>
 // 問題のある内容を、このページでは表示しないための一覧（ブロックチェーン上の記録は消せない）
 const HIDDEN = { base: [], sepolia: [], local: [] };
@@ -22,23 +22,28 @@ $("head").textContent = id ? L("作品 #", "Piece #") + id : L("作品", "Piece"
 document.title = (id ? L("作品 #", "Piece #") + id + " | " : "") + L("刻む", "Kizamu");
 const pageURL = () => `https://kzhskt.app/kizamu/view/?net=${netKey}&id=${id}`;
 
+$("w1").textContent = L("作品を読み出しています", "Reading the piece");
+$("w2").textContent = L("ブロックチェーンから直接読み出すので、少し時間がかかります。このままお待ちください。", "It's read directly from the blockchain, so this takes a moment. Please wait.");
 async function open() {
   if (!NET.contract) return say(L("このネットワークは、まだ準備中です。", "This network isn't available yet."));
   if (!id) return say(L("作品の番号が正しくありません。", "That piece number isn't valid."));
   if (HIDDEN[netKey].includes(id)) return say(L("この作品は、このページでは表示していません。", "This piece isn't shown on this page."));
-  say(L("ブロックチェーンから読み出しています…", "Reading from the blockchain…"));
+  $("wait").hidden = false;
   let meta;
   try { meta = await readLetter(id); }
-  catch (e) { return say(L("いまは読み出せませんでした。通信を確認して、少し待ってから開き直してください。", "Couldn't read it right now. Check your connection and try again in a moment.")); }
+  catch (e) { $("wait").hidden = true; return say(L("いまは読み出せませんでした。通信を確認して、少し待ってから開き直してください。", "Couldn't read it right now. Check your connection and try again in a moment.")); }
+  if (!meta) $("wait").hidden = true;
   if (!meta) return say(L("この番号の作品は、まだありません。", "There is no piece with this number yet."));
   say("");
   // <img> に入れるので、SVGの中にスクリプトがあっても動かない
-  $("pic").onerror = () => { $("pic").hidden = true; $("note").textContent = ""; say(L("この作品は記録されていますが、画像として表示できませんでした。", "This piece is recorded, but it can't be shown as an image.")); };
-  $("pic").src = meta.image; $("pic").alt = L("作品の画像", "The piece"); $("pic").hidden = false;
+  $("pic").alt = L("作品の画像", "The piece");
+  try { await showSvg($("pic"), meta.image); }   // <img> と同じ描き方なので、SVGの中にスクリプトがあっても動かない
+  catch (e) { say(L("この作品は記録されていますが、画像として表示できませんでした。", "This piece is recorded, but it can't be shown as an image.")); }
+  $("wait").hidden = true;
   if (meta.name && !["刻む", "Kizamu"].includes(meta.name)) $("head").textContent += " — " + meta.name;
   if (NET.test) { const t = document.createElement("div"); t.innerHTML = '<span class="test"></span>'; t.firstChild.textContent = L("テスト用ネットワーク", "Test network"); $("head").after(t); }
   $("share").textContent = L("リンクを送る", "Send Link");
-  $("note").textContent = L("この作品は、ブロックチェーンに刻まれています。", "This piece lives on the blockchain.");
+  if (!$("pic").hidden) $("note").textContent = L("この作品は、ブロックチェーンに刻まれています。", "This piece lives on the blockchain.");
   $("who").textContent = L("作品の内容は、作った人によるものです。リカバリーフレーズは入力しないでください。", "Pieces are the work of the people who made them. Never enter your recovery phrase.");
   $("links").innerHTML = `<a href="${NET.explorer}/token/${esc(NET.contract)}?a=${id}">${L("記録を見る（BaseScan）", "See the record (BaseScan)")}</a> ・ <a href="../?lang=${LANG}">${L("刻むについて", "About Kizamu")}</a> ・ <a href="mailto:kzhskt@gmail.com?subject=${encodeURIComponent("Kizamu " + netKey + " #" + id)}">${L("問題のある内容を知らせる", "Report a problem with this piece")}</a>`;
   $("after").hidden = false;

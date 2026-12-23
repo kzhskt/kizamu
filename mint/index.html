@@ -16,7 +16,7 @@ html.receiving #net{display:none}
 html.receiving body>:not(h1):not(#receiving){display:none!important}
 .spin{width:34px;height:34px;margin:0 auto 1em;border:4px solid #0a7cff33;border-top-color:#0a7cff;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 body.needpaste>:not(h1):not(#pastebox):not(#paste){display:none!important}
-button.wait{background:#aaa}
+button.wait{background:#aaa}button.second{background:none;color:#0a7cff;border:1px solid #0a7cff}#back{display:block;text-align:center;font-size:1.05em;padding:.8em 1em;border-radius:10px;background:#0a7cff;color:#fff;text-decoration:none}
 </style>
 <script>
 // ウォレットのアドレス欄は長いURLの後ろだけを見せるので、読み終わったら短くして kzhskt.app が見えるようにする。
@@ -86,8 +86,8 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" class="wait"><span lang="ja">② 刻む（ミント）</span><span lang="en">② Mint</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v25</p>
-<script src="../common.js?v=17"></script>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v27</p>
+<script src="../common.js?v=19"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
 document.title = L("刻む", "Kizamu");
@@ -99,13 +99,14 @@ const MAX = NET.max;
 $("net").textContent = NET.name; if (NET.test) $("net").classList.add("test");
 if (!NET.contract) $("notready").hidden = false;
 
+const svgSrc = (s) => "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(s), (c) => String.fromCharCode(c)).join(""));
 function setSvg(s) {
   svg = s.trim();
   const bytes = new TextEncoder().encode(svg).length;
   const ok = svg.startsWith("<svg") && bytes <= MAX;
   $("nosvg").hidden = !!svg;
-  $("preview").hidden = !svg;
-  if (svg) $("preview").src = "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(svg), (c) => String.fromCharCode(c)).join(""));
+  if (!svg) $("preview").hidden = true;
+  if (svg) { const want = svg; $("preview").hidden = true; showSvg($("preview"), svgSrc(svg), () => svg === want).catch(() => {}); }
   $("info").hidden = !svg;
   const gas = bytes * 222 + 110000;
   $("info").innerHTML = svg ? (ok ? L(`保存サイズ: <b>${bytes.toLocaleString()} バイト</b>（上限 ${MAX.toLocaleString()}）<br>手数料の目安: 約 ${gas.toLocaleString()} gas（実際の金額はウォレットの承認画面に出ます）`, `Size: <b>${bytes.toLocaleString()} bytes</b> (limit ${MAX.toLocaleString()})<br>Estimated fee: about ${gas.toLocaleString()} gas (your wallet shows the actual cost)`)
@@ -185,7 +186,6 @@ $("connect").onclick = async () => {
   try { const a = await connectWallet(); $("connect").textContent = L("接続済み: ", "Connected: ") + a.slice(0, 6) + "…" + a.slice(-4); show(L("ネットワーク確認OK: <b>", "Network OK: <b>") + esc(NET.name) + "</b> (chainId " + NET.chainId + ")<br>" + L("アドレス: ", "Address: ") + esc(a), "ok"); refresh(); showFee(); }
   catch (e) { show(esc(e.message || e), "err"); }
 };
-const svgSrc = (s) => "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(s), (c) => String.fromCharCode(c)).join(""));
 function status(html, cls) { show(html, cls); $("out").scrollIntoView({ behavior: "smooth", block: "center" }); }
 $("mint").onclick = async () => {
   const why = missing();
@@ -249,15 +249,17 @@ async function finished(h, id) {
   if (id) history.replaceState(null, "", `?net=${netKey}&lang=${LANG}&done=${id}`);
   shorten();
   show(`<div style="font-size:1.4em"><b>✓ ${L("刻まれました！", "It's on-chain!")}</b></div>${id ? L("あなたの作品は ", "Your piece is ") + "<b>#" + esc(id) + "</b>" + L(" です。", ".") : ""}${NET.test ? "<br>" + L("（テスト用のネットワークです）", "(on the test network)") : ""}
-<div id="chain">${id ? L("ブロックチェーンから読み出しています…", "Reading it back from the blockchain…") : ""}</div>${id ? `<button id="send">${L("この作品のリンクを送る", "Send This Piece's Link")}</button><p id="sendurl" style="word-break:break-all;-webkit-user-select:all" hidden></p>
-<p><a href="../view/?net=${netKey}&id=${id}&lang=${LANG}">${L("作品のページを開く", "Open the piece's page")}</a><br><a href="kizamu://piece?net=${netKey}&id=${id}">${L("「刻む」アプリに保存する", "Save it in the Kizamu app")}</a><br><small>${NET.test ? L("アプリが開かないときは、作品のリンクをコピーして、アプリのメニュー「刻んだ作品」に貼り付けてください。", "If the app doesn't open, copy the piece's link and paste it under My Pieces in the app's menu.") : L("アプリが開かないときは、アプリのメニュー「刻んだ作品」に番号 ", "If the app doesn't open, enter number ") + esc(id) + L(" を入れてください。", " under My Pieces in the app's menu.")}</small></p>` : ""}<p>${links}</p>${L("このページは閉じて大丈夫です。", "You can close this page.")}`, "ok");
+<div id="chain">${id ? '<div class="spin" style="margin:1.4em auto .8em"></div><div style="text-align:center">' + L("ブロックチェーンから作品を読み出しています。<br>このままお待ちください…", "Reading your piece back from the blockchain.<br>Please wait…") + "</div>" : ""}</div>${id ? `<p><a id="back" href="kizamu://piece?net=${netKey}&id=${id}">${L("「刻む」アプリに戻る", "Back to the Kizamu App")}</a><br><small>${L("アプリに戻ると、「刻んだ作品」に自動で入ります。", "Your piece appears in My Pieces automatically when you return to the app.")}</small></p>
+<button id="send" class="second">${L("この作品のリンクを送る", "Send This Piece's Link")}</button><p id="sendurl" style="word-break:break-all;-webkit-user-select:all" hidden></p>` : ""}<p style="font-size:.85em">${links}</p>`, "ok");
   if (id) $("send").onclick = () => shareLink(`https://kzhskt.app/kizamu/view/?net=${netKey}&id=${id}`, $("send"), $("sendurl"));
   window.scrollTo(0, 0);
   if (!id) return;
   const saved = await readSvg(id);
   if (saved === null) { $("chain").textContent = L("記録は済んでいますが、いまは読み出せませんでした。下のリンクで確認できます。", "It is stored, but couldn't be read back right now. You can check it with the links below."); return; }
-  $("chain").innerHTML = `<img alt="" style="margin:.6em 0"><br><b>${svg && saved === svg ? L("上の画像は、ブロックチェーンから読み出したものです。元の画像と完全に一致しました。", "The image above was read back from the blockchain. It matches your original exactly.") : L("ブロックチェーンから読み出した画像です。", "This image was read back from the blockchain.")}</b>`;
-  $("chain").querySelector("img").src = svgSrc(saved);
+  const img = document.createElement("img"); img.style.margin = ".6em 0"; img.hidden = true;
+  try { await showSvg(img, svgSrc(saved)); } catch (e) {}
+  const p = document.createElement("div"); p.innerHTML = "<b>" + (svg && saved === svg ? L("ブロックチェーンから読み出した画像です。元の画像と完全に一致しました。", "Read back from the blockchain. It matches your original exactly.") : L("ブロックチェーンから読み出した画像です。", "This image was read back from the blockchain.")) + "</b>";
+  $("chain").replaceChildren(img, p);
 }
 if (NET.contract && /^[0-9]{1,18}$/.test(qs.get("done") || "")) finished(null, String(BigInt(qs.get("done"))));
 else shorten();

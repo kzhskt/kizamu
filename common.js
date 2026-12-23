@@ -135,6 +135,41 @@ async function readLetter(id) {
   if (!last) return null;
   throw last;
 }
+// 作品の絵を見せる。iPhoneのブラウザは、SVGの中の写真がまだ描けていないのに「読み込み完了」と言うことがあり、
+// 枠だけの白い絵が見えてしまう。写真が本当に描けたことを確かめ、描けた絵にしてから見せる。
+async function showSvg(img, src, current = () => true) {
+  const load = async (u) => { const i = new Image(); i.src = u; await i.decode(); return i; };
+  let pic = await load(src);   // 壊れた画像ならここで例外
+  const text = new TextDecoder().decode(Uint8Array.from(atob(src.split(",")[1]), (c) => c.charCodeAt(0)));
+  const tag = (text.match(/<image [^>]*>/) || [""])[0], at = (n) => Number((tag.match(new RegExp(` ${n}="([\\d.]+)"`)) || [])[1] || 0);
+  const box = text.match(/viewBox="0 0 (\d+) (\d+)"/), inner = (tag.match(/href="(data:image\/webp;base64,[^"]+)"/) || [])[1];
+  try {
+    if (inner && box) {
+      const photo = await load(inner), W = +box[1], H = +box[2], k = Math.min(3, 4000 / H), n = 12;
+      const big = document.createElement("canvas"), small = document.createElement("canvas");
+      big.width = Math.round(W * k); big.height = Math.round(H * k); small.width = small.height = n;
+      const c = big.getContext("2d"), s = small.getContext("2d", { willReadFrequently: true });
+      const px = (draw) => { s.clearRect(0, 0, n, n); draw(); return s.getImageData(0, 0, n, n).data; };
+      const want = px(() => s.drawImage(photo, 0, 0, n, n));
+      for (let t = 0; t < 40; t++) {
+        c.drawImage(pic, 0, 0, big.width, big.height);
+        const got = px(() => s.drawImage(big, at("x") * k, at("y") * k, at("width") * k, at("height") * k, 0, 0, n, n));
+        let d = 0; for (let i = 0; i < want.length; i++) d += Math.abs(want[i] - got[i]);
+        if (d / want.length < 14) {
+          const b = await new Promise((r) => big.toBlob(r, "image/png"));
+          if (b) src = URL.createObjectURL(b);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+        if (t % 4 === 3) pic = await load(src);
+      }
+    }
+  } catch (e) {}   // 確かめられなくても、そのまま見せる
+  if (!current()) return;   // 待っている間に別の作品に替わった
+  img.src = src;
+  await img.decode().catch(() => {});
+  img.hidden = false;
+}
 // 共有シート → だめならコピー → だめならURLを表示
 async function shareLink(url, button, box) {
   if (navigator.share) { try { await navigator.share({ url }); return; } catch (e) { if (e.name === "AbortError") return; } }
