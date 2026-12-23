@@ -11,14 +11,33 @@ input[type=text],textarea{width:100%;box-sizing:border-box;font-size:1em;padding
 .test{background:#0a7;}
 html[data-l="en"] [lang=ja],html[data-l="ja"] [lang=en]{display:none}
 body.done>:not(h1):not(#out){display:none!important}
-body.receiving>:not(h1):not(#receiving){display:none!important}
+#receiving{display:none;text-align:center;padding:2.4em 1em}html.receiving #receiving{display:block}
+html.receiving #net{display:none}
+html.receiving body>:not(h1):not(#receiving){display:none!important}
+.spin{width:34px;height:34px;margin:0 auto 1em;border:4px solid #0a7cff33;border-top-color:#0a7cff;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 body.needpaste>:not(h1):not(#pastebox):not(#paste){display:none!important}
 button.wait{background:#aaa}
 </style>
+<script>
+// ウォレットのアドレス欄は長いURLの後ろだけを見せるので、読み終わったら短くして kzhskt.app が見えるようにする。
+// 中身はこのタブの中に覚えておき、再読み込みしても元に戻せるようにする。
+const KEEP = "kizamu-mint";
+try { if (!location.search && !location.hash && sessionStorage.getItem(KEEP)) history.replaceState(null, "", sessionStorage.getItem(KEEP)); } catch (e) {}
+function shorten() {
+  try { sessionStorage.setItem(KEEP, location.search + location.hash); history.replaceState(null, "", location.pathname); } catch (e) {}   // 覚えられなければ短くしない
+}
+// 手紙が届く予定なら、ページの準備が終わる前から「受け取っています」を出す（何も出ないと閉じられてしまう）
+document.documentElement.dataset.l = /[?&]lang=ja/.test(location.search) || (!/[?&]lang=/.test(location.search) && /^ja/i.test(navigator.language)) ? "ja" : "en";
+if (/[#&][zp]=/.test(location.hash)) {
+  document.documentElement.classList.add("receiving");
+  setTimeout(() => { const e = document.getElementById("slow"); if (e) e.hidden = false; }, 15000);
+}
+</script>
 <h1><span lang="ja">オンチェーンに載せる</span><span lang="en">Put It On-Chain</span> <span id="net" class="net"></span></h1>
 <div id="notready" class="box warn" hidden><span lang="ja">まだ準備中です（コントラクトが未配置のため、ミントはできません）。</span><span lang="en">Coming soon. Minting isn't available on this network yet.</span></div>
 <div id="nosvg" class="box warn" hidden><span lang="ja">アプリから画像が届いていません。アプリで「SVGをコピー」を押してから、下の欄に貼り付けてください。</span><span lang="en">No image arrived from the app. Tap Copy SVG in the app, then paste it below.</span></div>
-<div id="receiving" class="box" hidden><span lang="ja">手紙を受け取っています。お待ちください…</span><span lang="en">Receiving your letter. Please wait…</span></div>
+<div id="receiving" class="box" role="status"><div class="spin"></div><b><span lang="ja">手紙を受け取っています</span><span lang="en">Receiving your letter</span></b><br><span lang="ja">このまま閉じずにお待ちください。</span><span lang="en">Please wait and keep this page open.</span>
+<div id="slow" hidden><br><span lang="ja">時間がかかっています。しばらく待っても変わらないときは、アプリに戻って、もう一度ウォレットを開くボタンを押してください。</span><span lang="en">This is taking a while. If nothing changes, go back to the app and tap the wallet button again.</span></div></div>
 <div id="pastebox" class="box ok" hidden>
 <div lang="ja"><b>手紙を貼り付けてください</b><br>自動で受け取れなかったので、アプリがコピーしておいた手紙を使います。下のボタンを押すと、小さく「ペースト」と出るので、それも押してください。</div>
 <div lang="en"><b>Paste your letter</b><br>It couldn't be received automatically, but the app copied it for you. Tap the button, then tap the small Paste bubble that iPhone shows.</div>
@@ -67,16 +86,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" class="wait"><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v20</p>
-<script>
-// ウォレットのアドレス欄は長いURLの後ろだけを見せるので、読み終わったら短くして kzhskt.app が見えるようにする。
-// 中身はこのタブの中に覚えておき、再読み込みしても元に戻せるようにする。
-const KEEP = "kizamu-mint";
-try { if (!location.search && !location.hash && sessionStorage.getItem(KEEP)) history.replaceState(null, "", sessionStorage.getItem(KEEP)); } catch (e) {}
-function shorten() {
-  try { sessionStorage.setItem(KEEP, location.search + location.hash); history.replaceState(null, "", location.pathname); } catch (e) {}   // 覚えられなければ短くしない
-}
-</script>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v21</p>
 <script src="../common.js?v=14"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
@@ -138,15 +148,15 @@ $("pastebtn").onclick = async () => {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("t")) $("title").value = h.get("t");
   try { setSvg(h.get("d") ? b64urlToText(h.get("d")) : ""); } catch (e) { setSvg(""); }
-  const toPaste = () => { document.body.classList.remove("receiving"); setSvg(""); $("nosvg").hidden = true; $("pastebox").hidden = false; document.body.classList.add("needpaste"); };
+  const got = () => document.documentElement.classList.remove("receiving");
+  const toPaste = () => { got(); setSvg(""); $("nosvg").hidden = true; $("pastebox").hidden = false; document.body.classList.add("needpaste"); };
   if (/^[0-9a-f]{16}$/.test(h.get("p") || "")) wanted = h.get("p");
   if (h.get("z")) {
-    document.body.classList.add("receiving"); $("receiving").hidden = false;
     unpack(h.get("z")).then(async (t) => {
       if (wanted && (await sha16(t)) !== wanted) throw new Error("mismatch");
-      document.body.classList.remove("receiving"); $("receiving").hidden = true; setSvg(t);
-    }).catch(() => { $("receiving").hidden = true; wanted ? toPaste() : (document.body.classList.remove("receiving"), setSvg("")); });
-  } else if (wanted) toPaste();
+      got(); setSvg(t); $("paste").hidden = true;   // 自動で届いたので、貼り付け欄はいらない
+    }).catch(() => { wanted ? toPaste() : (got(), setSvg("")); });
+  } else if (wanted) toPaste(); else got();
 }
 
 function show(html, cls) { const o = $("out"); o.hidden = false; o.className = "box " + (cls || ""); o.innerHTML = html; }
