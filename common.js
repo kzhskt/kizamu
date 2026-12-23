@@ -3,8 +3,8 @@
 const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
 const L = (ja, en) => (LANG === "ja" ? ja : en);
 const NETS = {
-  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", max: 24000, rpc: "https://sepolia.base.org", rpc2: "https://base-sepolia-rpc.publicnode.com",
-    explorer: "https://sepolia.basescan.org", test: true, contract: "0xa5b4aec0fe7d72ce69b2b06e946c3ff960ed81c8",
+  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", max: 60000, rpc: "https://sepolia.base.org", rpc2: "https://base-sepolia-rpc.publicnode.com",
+    explorer: "https://sepolia.basescan.org", test: true, contract: "0xb80a9d270075f1828c63198ff1e578d5158dd109",
     opensea: () => "" },  // OpenSeaは2025年7月にテストネット対応を終了
   base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", max: 60000, rpc: "https://mainnet.base.org", rpc2: "https://base-rpc.publicnode.com",
     explorer: "https://basescan.org", test: false, contract: "",

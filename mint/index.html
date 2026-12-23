@@ -57,8 +57,8 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v13</p>
-<script src="../common.js?v=13"></script>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v14</p>
+<script src="../common.js?v=14"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
 document.title = L("刻む｜オンチェーンに載せる", "Kizamu | Put It On-Chain");
@@ -78,7 +78,7 @@ function setSvg(s) {
   $("preview").hidden = !svg;
   if (svg) $("preview").src = "data:image/svg+xml;base64," + btoa(Array.from(new TextEncoder().encode(svg), (c) => String.fromCharCode(c)).join(""));
   $("info").hidden = !svg;
-  const gas = bytes * 216 + 60000;
+  const gas = bytes * 222 + 110000;
   $("info").innerHTML = svg ? (ok ? L(`保存サイズ: <b>${bytes.toLocaleString()} バイト</b>（上限 ${MAX.toLocaleString()}）<br>手数料の目安: 約 ${gas.toLocaleString()} gas（実際の金額はウォレットの承認画面に出ます）`, `Size: <b>${bytes.toLocaleString()} bytes</b> (limit ${MAX.toLocaleString()})<br>Estimated fee: about ${gas.toLocaleString()} gas (your wallet shows the actual cost)`)
     : `<span style="color:#900">${L("SVGの形式でないか、上限を超えています。上限: ", "Not an SVG, or over the limit. Limit: ")}${MAX.toLocaleString()} bytes</span>`) : "";
   window.svgOk = ok; refresh();
