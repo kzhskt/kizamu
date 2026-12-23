@@ -56,7 +56,7 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" disabled><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<script src="../common.js?v=8"></script>
+<script src="../common.js?v=9"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
 document.title = L("刻む｜オンチェーンに載せる", "Kizamu | Put It On-Chain");
@@ -116,8 +116,7 @@ $("mint").onclick = async () => {
     $("mint").disabled = true;
     $("mint").textContent = L("ウォレットの承認を待っています…", "Waiting for your approval…");
     const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
-    await assertChain();
-    h = await provider().request({ method: "eth_sendTransaction", params: [{ from: account, to: NET.contract, data: encodeMint(title, svg) }] });
+    h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けてミントの画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the mint screen will appear.")));
     const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
     $("mint").textContent = L("記録しています…", "Recording…");
     status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
@@ -134,7 +133,7 @@ $("mint").onclick = async () => {
       return status("<b>" + L("送信は済んでいます。もう一度ミントしないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
     }
     $("mint").innerHTML = label; refresh();
-    status(e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
+    status(lacksGrant(e) ? L("ウォレットで、このサイトの接続をいったん解除してから、もう一度「① ウォレットを接続」を押してください。何も載っておらず、手数料もかかっていません。", "Disconnect this site in your wallet, then tap Connect again. Nothing was stored and there was no fee.") : e.code === 4001 ? L("承認をやめました。何も載っておらず、手数料もかかっていません。", "You cancelled. Nothing was stored and there was no fee.") : esc(e.message || e), "err");
   }
 };
 // 完了画面。入力欄や注意を隠し、ブロックチェーンから読み出した画像を見せる

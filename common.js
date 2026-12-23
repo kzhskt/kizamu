@@ -3,13 +3,13 @@
 const LANG = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";
 const L = (ja, en) => (LANG === "ja" ? ja : en);
 const NETS = {
-  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", rpc: "https://sepolia.base.org",
+  sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", rpc: "https://sepolia.base.org",
     explorer: "https://sepolia.basescan.org", test: true, contract: "0xa5b4aec0fe7d72ce69b2b06e946c3ff960ed81c8",
     opensea: () => "" },  // OpenSeaは2025年7月にテストネット対応を終了
-  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", rpc: "https://mainnet.base.org",
+  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", rpc: "https://mainnet.base.org",
     explorer: "https://basescan.org", test: false, contract: "",
     opensea: (a, i) => `https://opensea.io/assets/base/${a}/${i}` },
-  local: { name: "ローカル開発", chainId: "0x7a69", rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
+  local: { name: "ローカル開発", chainId: "0x7a69", chainName: "Local", rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
     opensea: () => "" },
 };
 const qs = new URLSearchParams(location.search);
@@ -26,21 +26,48 @@ async function connectWallet() {
   if (!p) throw new Error(L("ウォレットが見つかりません。Phantomアプリの中のブラウザで開いてください。", "No wallet found. Open this page in the browser inside your wallet app (such as Phantom)."));
   const a = await p.request({ method: "eth_requestAccounts" });
   account = a[0];
+  let added = false;
   try {
     await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: NET.chainId }] });
   } catch (e) {
     if (e.code === 4902 || /Unrecognized chain|not added/i.test(e.message || "")) {
-      await p.request({ method: "wallet_addEthereumChain", params: [{ chainId: NET.chainId, chainName: NET.name,
+      await p.request({ method: "wallet_addEthereumChain", params: [{ chainId: NET.chainId, chainName: NET.chainName,   // 公式の名前でないとMetaMaskが注意を出す
         rpcUrls: [NET.rpc], nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
         blockExplorerUrls: NET.explorer ? [NET.explorer] : [] }] });
+      added = true;
     } else throw e;
   }
+  if (added && p.isMetaMask) await regrant().catch((e) => { if (e.code === 4001) throw e; });
   // 切替が本当に効いたか確認（効いていないのに送信すると、意図しないネットワークに送ってしまう）
   const cid = await p.request({ method: "eth_chainId" });
   if (String(cid).toLowerCase() !== NET.chainId) {
     throw new Error(L(`ウォレットのネットワークが「${NET.name}」になっていません（現在: ${cid}）。ウォレット側でネットワークを切り替えてから、もう一度接続してください。`, `Your wallet is not on ${NET.name} (now: ${cid}). Switch the network in your wallet, then connect again.`));
   }
   return account;
+}
+
+// MetaMaskの不具合への対処（metamask-mobile #40127）: ページから追加したネットワークには
+// アカウントの許可が付かず、送信前に -32602 で断られる。ネットワークを指定して許可を取り直す。
+async function regrant() {
+  const p = provider();
+  await p.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {},
+    "endowment:permitted-chains": { caveats: [{ type: "restrictNetworkSwitching", value: [NET.chainId] }] } }] });
+  const a = await p.request({ method: "eth_accounts" });
+  if (a && a[0]) account = a[0];
+  const cid = await p.request({ method: "eth_chainId" });
+  if (String(cid).toLowerCase() !== NET.chainId) await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: NET.chainId }] });
+}
+const lacksGrant = (e) => /must provide an? (permitted )?Ethereum address/i.test((e && e.message) || "") || (e && e.code === 4100);
+// 送信する。許可がなくて断られたとき（＝何も送られていない）だけ、許可を取り直して1回だけやり直す
+async function sendTx(tx, onRegrant) {
+  const send = async () => { await assertChain(); return provider().request({ method: "eth_sendTransaction", params: [{ from: account, ...tx }] }); };
+  try { return await send(); }
+  catch (e) {
+    if (!lacksGrant(e)) throw e;
+    if (onRegrant) onRegrant();
+    await regrant();
+    return send();
+  }
 }
 
 // 送信直前にも再確認する
