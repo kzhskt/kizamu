@@ -65,7 +65,16 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" class="wait"><span lang="ja">② ミントする（ウォレットで承認）</span><span lang="en">② Mint (approve in wallet)</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v16</p>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v17</p>
+<script>
+// ウォレットのアドレス欄は長いURLの後ろだけを見せるので、読み終わったら短くして kzhskt.app が見えるようにする。
+// 中身はこのタブの中に覚えておき、再読み込みしても元に戻せるようにする。
+const KEEP = "kizamu-mint";
+try { if (!location.search && !location.hash && sessionStorage.getItem(KEEP)) history.replaceState(null, "", sessionStorage.getItem(KEEP)); } catch (e) {}
+function shorten() {
+  try { sessionStorage.setItem(KEEP, location.search + location.hash); history.replaceState(null, "", location.pathname); } catch (e) {}   // 覚えられなければ短くしない
+}
+</script>
 <script src="../common.js?v=14"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
@@ -188,6 +197,7 @@ async function finished(h, id) {
   document.body.classList.add("done");
   // 別のページから戻っても、入力画面に戻って二重にミントしないように、URLを完了済みに変える
   if (id) history.replaceState(null, "", `?net=${netKey}&lang=${LANG}&done=${id}`);
+  shorten();
   show(`<div style="font-size:1.4em"><b>✓ ${L("載りました！", "It's on-chain!")}</b></div>${id ? L("あなたの手紙は ", "Your letter is ") + "<b>#" + esc(id) + "</b>" + L(" です。", ".") : ""}${NET.test ? "<br>" + L("（テスト用のネットワークです）", "(on the test network)") : ""}
 <div id="chain">${id ? L("ブロックチェーンから読み出しています…", "Reading it back from the blockchain…") : ""}</div>${id ? `<button id="send">${L("この手紙のリンクを送る", "Send This Letter's Link")}</button><p id="sendurl" style="word-break:break-all;-webkit-user-select:all" hidden></p>
 <p><a href="../letter/?net=${netKey}&id=${id}&lang=${LANG}">${L("手紙のページを開く", "Open the letter's page")}</a><br><a href="kizamu://letter?net=${netKey}&id=${id}">${L("「刻む」アプリに保存する", "Save it in the Kizamu app")}</a><br><small>${NET.test ? L("アプリが開かないときは、手紙のリンクをコピーして、アプリのメニュー「載せた手紙」に貼り付けてください。", "If the app doesn't open, copy the letter's link and paste it under My Letters in the app's menu.") : L("アプリが開かないときは、アプリのメニュー「載せた手紙」に番号 ", "If the app doesn't open, enter number ") + esc(id) + L(" を入れてください。", " under My Letters in the app's menu.")}</small></p>` : ""}<p>${links}</p>${L("このページは閉じて大丈夫です。", "You can close this page.")}`, "ok");
@@ -200,4 +210,5 @@ async function finished(h, id) {
   $("chain").querySelector("img").src = svgSrc(saved);
 }
 if (NET.contract && /^[0-9]{1,18}$/.test(qs.get("done") || "")) finished(null, String(BigInt(qs.get("done"))));
+else shorten();
 </script></html>
