@@ -11,10 +11,11 @@ button{font:inherit;font-size:.92em;padding:.5em 1.3em;margin:.6em 0;border:1px 
 #url{word-break:break-all;user-select:all;-webkit-user-select:all}#wait{padding:3em 0}.spin{width:34px;height:34px;margin:0 auto 1em;border:4px solid #0a7cff33;border-top-color:#0a7cff;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}</style><body>
 <h1 id="head"></h1><p id="msg"></p><div id="wait" role="status" hidden><div class="spin"></div><b id="w1"></b><br><span id="w2" class="sub"></span></div><img id="pic" alt="" hidden>
 <div id="after" hidden><p id="note"></p><button id="share"></button><p id="url" class="sub" hidden></p><footer><p id="links"></p><p id="who"></p></footer></div>
-<script src="../common.js?v=21"></script>
+<script src="../common.js?v=22"></script>
 <script>
 // 問題のある内容を、このページでは表示しないための一覧（ブロックチェーン上の記録は消せない）
-const HIDDEN = { base: [], sepolia: [], local: [] };
+// アプリも同じ一覧（hidden.json）を見る。例: {"base": [12, 34]}
+const hidden = async () => { try { return ((await (await fetch("../hidden.json", { cache: "no-cache" })).json())[netKey] || []).map(String); } catch (e) { return []; } };
 document.documentElement.lang = LANG;
 const id = /^[0-9]{1,18}$/.test(qs.get("id") || "") ? String(BigInt(qs.get("id"))) : "";
 const say = (t) => { $("msg").textContent = t; };
@@ -27,7 +28,7 @@ $("w2").textContent = L("ブロックチェーンから直接読み出すので�
 async function open() {
   if (!NET.contract) return say(L("このネットワークは、まだ準備中です。", "This network isn't available yet."));
   if (!id) return say(L("作品の番号が正しくありません。", "That piece number isn't valid."));
-  if (HIDDEN[netKey].includes(id)) return say(L("この作品は、このページでは表示していません。", "This piece isn't shown on this page."));
+  if ((await hidden()).includes(id)) return say(L("この作品は、このページでは表示していません。", "This piece isn't shown on this page."));
   $("wait").hidden = false;
   let meta;
   try { meta = await readLetter(id); }

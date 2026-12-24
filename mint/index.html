@@ -47,7 +47,7 @@ if (/[#&][zp]=/.test(location.hash)) {
 <textarea id="paste" rows="4" placeholder="ここにSVGを貼り付け（アプリから自動で入った場合は不要）"></textarea>
 <img id="preview" alt="プレビュー" hidden>
 <div id="info" class="box" hidden></div>
-<span lang="ja">タイトル（任意・80文字まで）</span><span lang="en">Title (optional, up to 80 characters)</span><input type="text" id="title" value="刻む" maxlength="80">
+<span lang="ja">タイトル（任意・日本語で26文字まで）</span><span lang="en">Title (optional, up to 80 letters)</span><input type="text" id="title" value="刻む" maxlength="80">
 <div class="box warn">
 <div lang="ja"><b>これは「フルオンチェーン」です。</b>この画像のデータそのものが、ブロックチェーンに保存されます。<br>
 ・誰でも見られ、<b>後から削除も変更もできません</b>。<br>
@@ -86,8 +86,8 @@ You can stop at any time before you approve.</div>
 <button id="connect"><span lang="ja">① ウォレットを接続</span><span lang="en">① Connect Wallet</span></button>
 <button id="mint" class="wait"><span lang="ja">② 刻む（ミント）</span><span lang="en">② Mint</span></button>
 <div id="out" class="box" hidden></div>
-<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v29</p>
-<script src="../common.js?v=21"></script>
+<p style="color:#888;font-size:.8em;text-align:center">kzhskt.app/kizamu ・ v30</p>
+<script src="../common.js?v=22"></script>
 <script>
 document.documentElement.dataset.l = document.documentElement.lang = LANG;
 document.title = L("刻む", "Kizamu");
@@ -155,10 +155,19 @@ $("pastebtn").onclick = async () => {
   if (h.get("z")) {
     unpack(h.get("z")).then(async (t) => {
       if (wanted && (await sha16(t)) !== wanted) throw new Error("mismatch");
-      got(); setSvg(t); $("paste").hidden = true;   // 自動で届いたので、貼り付け欄はいらない
+      got(); setSvg(t); resume(); $("paste").hidden = true;   // 自動で届いたので、貼り付け欄はいらない
     }).catch(() => { wanted ? toPaste() : (got(), setSvg("")); });
   } else if (wanted) toPaste(); else got();
 }
+
+// タイトルの上限は80バイト（日本語は1文字3バイト）。使えない記号を除き、入りきらない分は欄の表示ごと短くする
+function mintTitle() {
+  let t = "", n = 0;
+  for (const c of $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "")) { n += new TextEncoder().encode(c).length; if (n > 80) break; t += c; }
+  return t;
+}
+$("title").onchange = () => { $("title").value = mintTitle(); };
+$("title").value = mintTitle();
 
 function show(html, cls) { const o = $("out"); o.hidden = false; o.className = "box " + (cls || ""); o.innerHTML = html; }
 // 接続後、いまの手数料の目安をETHで出す（取れなければ何も出さない。正確な額はウォレットに出る）
@@ -166,7 +175,7 @@ let lowFunds = "";
 async function showFee() {
   try {
     if (!NET.contract || !window.svgOk) return;
-    const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
+    const title = mintTitle();
     const gas = await provider().request({ method: "eth_estimateGas", params: [{ from: account, to: NET.contract, data: encodeMint(title, svg) }] });
     const price = await provider().request({ method: "eth_gasPrice" });
     const eth = Number(BigInt(gas) * BigInt(price)) / 1e18;
@@ -187,6 +196,34 @@ $("connect").onclick = async () => {
   catch (e) { show(esc(e.message || e), "err"); }
 };
 function status(html, cls) { show(html, cls); $("out").scrollIntoView({ behavior: "smooth", block: "center" }); }
+// 送った取引を覚えておく。記録を待つ間にページが読み込み直されても、二重に刻ませず、続きから待つ
+const SENT = "kizamu-sent";
+async function remember(h) { try { sessionStorage.setItem(SENT, JSON.stringify({ h, at: Date.now(), net: netKey, p: await sha16(svg) })); } catch (e) {} }
+function forget() { try { sessionStorage.removeItem(SENT); } catch (e) {} }
+async function resume() {
+  let s = null; try { s = JSON.parse(sessionStorage.getItem(SENT)); } catch (e) {}
+  if (!s || s.net !== netKey || !(Date.now() - s.at < 3600e3) || !/^0x[0-9a-fA-F]{64}$/.test(s.h) || s.p !== (await sha16(svg))) return;
+  busy = true; refresh();
+  const label = $("mint").innerHTML;
+  try { await follow(s.h, label); } catch (e) { sentError(s.h, e); }
+}
+async function follow(h, label) {
+    const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
+    $("mint").textContent = L("記録しています…", "Recording…");
+    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
+    const r = await waitReceipt(h);
+    if (r.status !== "0x1") {
+      forget();
+      $("mint").innerHTML = label; busy = false; refresh();
+      return status(L("記録できませんでした。画像は刻まれていませんが、手数料はかかった可能性があります。", "It failed. Nothing was stored, but a fee may have been charged.") + tx, "err");
+    }
+    const log = (r.logs || []).find((l) => l.topics && l.topics.length === 4 && String(l.address).toLowerCase() === NET.contract.toLowerCase() && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
+    await finished(h, log ? BigInt(log.topics[3]).toString() : null);
+}
+function sentError(h, e) {   // 送信後の失敗。二重にミントしないよう、ボタンは戻さない
+  $("mint").textContent = L("送信済み", "Sent");
+  status("<b>" + L("送信は済んでいます。もう一度刻まないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
+}
 $("mint").onclick = async () => {
   const why = missing();
   if (why) { show(why[0], "err"); $(why[1]).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
@@ -196,24 +233,13 @@ $("mint").onclick = async () => {
   try {
     $("mint").disabled = true;
     $("mint").textContent = L("ウォレットの承認を待っています…", "Waiting for your approval…");
-    const title = $("title").value.replace(/["\\\u0000-\u001f\u007f]/g, "");
+    const title = $("title").value = mintTitle();
     before = await mine().catch(() => null);
     h = await sendTx({ to: NET.contract, data: encodeMint(title, svg) }, () => status(L("ウォレットが、このネットワークでの接続の許可をもう一度求めています。確認して承認すると、続けて「刻む（ミント）」の確認画面が出ます。", "Your wallet needs you to allow this network once more. After you approve, the Mint confirmation will appear.")));
-    const tx = NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : "";
-    $("mint").textContent = L("記録しています…", "Recording…");
-    status("<b>" + L("送信しました。ブロックチェーンに記録しています…", "Sent. Recording it on the blockchain…") + "</b><br>" + L("もう一度押さず、このままお待ちください（ふつうは数秒）。", "Please wait and don't mint again (usually a few seconds).") + tx);
-    const r = await waitReceipt(h);
-    if (r.status !== "0x1") {
-      $("mint").innerHTML = label; busy = false; refresh();
-      return status(L("記録できませんでした（手数料が不足している可能性があります）。画像は刻まれていません。", "It failed (you may not have enough for the fee). Nothing was stored.") + tx, "err");
-    }
-    const log = (r.logs || []).find((l) => l.topics && l.topics.length === 4 && String(l.address).toLowerCase() === NET.contract.toLowerCase() && l.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef");
-    await finished(h, log ? BigInt(log.topics[3]).toString() : null);
+    await remember(h);
+    await follow(h, label);
   } catch (e) {
-    if (h) {   // 送信後の失敗。二重にミントしないよう、ボタンは戻さない
-      $("mint").textContent = L("送信済み", "Sent");
-      return status("<b>" + L("送信は済んでいます。もう一度刻まないでください。", "It was already sent. Please don't mint again.") + "</b><br>" + esc(e.message || e) + (NET.explorer ? `<br><a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>` : ""), "err");
-    }
+    if (h) return sentError(h, e);
     const relayed = /relay|gas station|sentinel|timeout/i.test(e.message || "");
     if (relayed && before !== null) {
       status(L("ウォレットから「送れなかった」と返ってきました。本当に刻まれていないか確かめています。お待ちください…", "Your wallet says it couldn't send this. Checking whether it was stored anyway. Please wait…"));
@@ -245,6 +271,7 @@ async function landed(before) {
 async function finished(h, id) {
   const links = [id && NET.explorer && `<a href="${NET.explorer}/token/${NET.contract}?a=${id}">${L("NFTのページ（BaseScan）", "NFT page (BaseScan)")}</a>`, h && NET.explorer && `<a href="${NET.explorer}/tx/${esc(h)}">${L("取引を見る", "View transaction")}</a>`, id && NET.opensea(NET.contract, id) && `<a href="${NET.opensea(NET.contract, id)}">${L("OpenSeaで見る", "View on OpenSea")}</a>`].filter(Boolean).join("<br>");
   document.body.classList.add("done");
+  forget();
   // 別のページから戻っても、入力画面に戻って二重にミントしないように、URLを完了済みに変える
   if (id) history.replaceState(null, "", `?net=${netKey}&lang=${LANG}&done=${id}`);
   shorten();

@@ -79,9 +79,11 @@ async function assertChain() {
 }
 
 async function waitReceipt(h, onTick) {
-  const p = provider();
+  const ask = { method: "eth_getTransactionReceipt", params: [h] };
+  const open = async () => (await (await fetch(NET.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...ask }) })).json()).result;
   for (let i = 0; i < 150; i++) {
-    const r = await p.request({ method: "eth_getTransactionReceipt", params: [h] }).catch(() => null);   // 一時的な通信エラーでは止めない
+    // ウォレットがまだ使えないときは、公開の接続先で確かめる。一時的な通信エラーでは止めない
+    const r = await (async () => (provider() ? provider().request(ask) : open()))().catch(() => null);
     if (r) return r;
     if (onTick) onTick(i);
     await new Promise((r) => setTimeout(r, 2000));
@@ -200,7 +202,11 @@ async function gasFor(tx) {
   try {
     const g = BigInt(await provider().request({ method: "eth_estimateGas", params: [{ from: account, ...tx }] })), want = g * 115n / 100n;
     return { gas: "0x" + (want < TX_GAS_CAP ? want : g > TX_GAS_CAP ? g : TX_GAS_CAP).toString(16) };
-  } catch (e) { return {}; }
+  } catch (e) {
+    // 必ず失敗するとわかっているものは送らない（送ると手数料だけかかる）
+    if (/revert/i.test((e && e.message) || "")) throw new Error(L("このままでは刻めないため、送りませんでした。何も刻まれておらず、手数料もかかっていません。タイトルを短くするか、アプリからもう一度開いてください。", "This can't be minted as it is, so nothing was sent and there was no fee. Try a shorter title, or open it from the app again."));
+    return {};
+  }
 }
 function b64urlToText(d) {
   const b = atob(d.replace(/-/g, "+").replace(/_/g, "/"));
