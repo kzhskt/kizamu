@@ -6,8 +6,8 @@ const NETS = {
   sepolia: { name: L("Base Sepolia（テスト用）", "Base Sepolia (test)"), chainId: "0x14a34", chainName: "Base Sepolia Testnet", max: 60000, rpc: "https://sepolia.base.org", rpc2: "https://base-sepolia-rpc.publicnode.com",
     explorer: "https://sepolia.basescan.org", test: true, contract: "0x4dfd4e1d7cfb9975bdd19babd809c3265f1e00aa",
     opensea: () => "" },  // OpenSeaは2025年7月にテストネット対応を終了
-  base: { name: L("Base（本番）", "Base (real)"), chainId: "0x2105", chainName: "Base", max: 60000, rpc: "https://mainnet.base.org", rpc2: "https://base-rpc.publicnode.com",
-    explorer: "https://basescan.org", test: false, contract: "",
+  base: { name: "Base", chainId: "0x2105", chainName: "Base", max: 60000, rpc: "https://mainnet.base.org", rpc2: "https://base-rpc.publicnode.com",
+    explorer: "https://basescan.org", test: false, contract: "0xa5b4aec0fe7d72ce69b2b06e946c3ff960ed81c8",
     opensea: (a, i) => `https://opensea.io/assets/base/${a}/${i}` },
   local: { name: "ローカル開発", chainId: "0x7a69", chainName: "Local", max: 60000, rpc: "http://127.0.0.1:8545", explorer: "", test: true, contract: "",
     opensea: () => "" },
@@ -15,7 +15,7 @@ const NETS = {
 const qs = new URLSearchParams(location.search);
 // local は開発用。公開サイトでは使わせない
 const isDev = ["localhost", "127.0.0.1"].includes(location.hostname);
-const netKey = Object.keys(NETS).includes(qs.get("net")) && (qs.get("net") !== "local" || isDev) ? qs.get("net") : "sepolia";
+const netKey = Object.keys(NETS).includes(qs.get("net")) && (qs.get("net") !== "local" || isDev) ? qs.get("net") : "base";
 const NET = NETS[netKey];
 if (netKey === "local" && /^0x[0-9a-fA-F]{40}$/.test(qs.get("c") || "")) NET.contract = qs.get("c");
 
